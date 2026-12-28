@@ -7,7 +7,7 @@ from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, 
 
 PORT = 8765
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-TYPES = {"html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
 
@@ -15,6 +15,9 @@ JOBS, ONE_AT_A_TIME = {}, threading.Lock()
 def folder(pid):
     if not re.fullmatch(r"[0-9a-f]{12}", str(pid)) or not (DATA / pid).is_dir(): raise UserError("That project could not be found.")
     return DATA / pid
+
+
+PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
 
 
 def photos(d): return sorted((p for p in d.glob("photo-*.*")), key=lambda p: int(p.stem.split("-")[1]))
@@ -140,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(n) if n else b""
             if self.headers.get("Host") not in HOSTS or (posting and self.headers.get("Origin") not in {f"http://{h}" for h in HOSTS}): return self.reply(403, {"error": "Not allowed."})
             if posting: return self.reply(200, post(u.path, q, body))
-            if u.path in ("/", "/scene.html"): return self.file(ROOT / "web" / ("index.html" if u.path == "/" else "scene.html"))
+            if u.path in PAGES: return self.file(ROOT / PAGES[u.path])
             if u.path == "/api/state": return self.reply(200, state())
             if u.path == "/api/job": return self.reply(200, JOBS.get(q.get("id"), {"state": "none"}))
             m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/(logo-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)

@@ -1,0 +1,5 @@
+{
+  "name": "reel-maker-render",
+  "private": true,
+  "dependencies": { "hyperframes": "0.10.80", "gsap": "3.13.0" }
+}

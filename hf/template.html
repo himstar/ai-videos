@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<title>Reel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:"Avenir Next","Segoe UI","Kohinoor Devanagari","Nirmala UI",sans-serif}
+#root.hi{font-family:"Kohinoor Devanagari","Nirmala UI","Avenir Next",sans-serif}
+.layer{position:absolute;inset:0;overflow:hidden}
+.glow{position:absolute;border-radius:50%}
+.grid{position:absolute;inset:-80px;background-image:radial-gradient(rgba(255,255,255,.13) 2.2px,transparent 2.6px);background-size:54px 54px;-webkit-mask-image:radial-gradient(ellipse 75% 55% at 50% 45%,#000 20%,transparent 75%)}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 90% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
+.scene{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.bars{position:absolute;left:60px;right:60px;top:74px;display:flex;gap:12px;z-index:50}
+.bars i{flex:1;height:9px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}
+.bars b{display:block;width:100%;height:100%;background:var(--a);transform:scaleX(0);transform-origin:0 50%}
+.brandchip{position:absolute;left:60px;top:116px;z-index:50;font-size:36px;font-weight:700;opacity:.85}
+.brandchip img{height:64px;display:block}
+.title{position:absolute;left:70px;right:70px;top:230px;text-align:center;font-weight:800;line-height:1.14;letter-spacing:-.5px;text-wrap:balance}
+.hi .title{font-weight:700;line-height:1.32;letter-spacing:0}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .06em .1em;margin:0 .04em}
+.w>span{display:inline-block}
+.accent>span{color:var(--a)}
+.rule{position:absolute;left:470px;width:140px;height:12px;border-radius:12px;background:linear-gradient(90deg,var(--a),var(--b))}
+.glass{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:2px solid rgba(255,255,255,.18);border-radius:48px;box-shadow:0 50px 90px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.18)}
+.tile{position:absolute;left:350px;width:380px;height:380px;border-radius:104px;background:linear-gradient(145deg,var(--a),var(--b));box-shadow:0 60px 110px rgba(0,0,0,.5),inset 0 6px 0 rgba(255,255,255,.35),inset 0 -12px 30px rgba(0,0,0,.18)}
+.tile svg{position:absolute;left:75px;top:75px;width:230px;height:230px;filter:drop-shadow(0 14px 16px rgba(0,0,0,.28))}
+.ring{position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.16);left:540px}
+.win{position:absolute;left:110px;top:660px;width:860px;height:690px;overflow:hidden}
+.win .bar{height:92px;display:flex;align-items:center;gap:16px;padding:0 36px;border-bottom:2px solid rgba(255,255,255,.14)}
+.win .bar u{width:24px;height:24px;border-radius:50%;background:#ff5f57}
+.win .bar u:nth-child(2){background:#febc2e}
+.win .bar u:nth-child(3){background:#28c840}
+.win .bar em{margin-left:24px;height:40px;flex:1;border-radius:20px;background:rgba(255,255,255,.1)}
+.hero{position:absolute;left:40px;right:40px;top:126px;height:270px;border-radius:30px;background:linear-gradient(120deg,var(--a),var(--b));transform-origin:0 50%}
+.hero svg{position:absolute;left:295px;top:40px;width:190px;height:190px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.25))}
+.block{position:absolute;border-radius:22px;background:rgba(255,255,255,.13);transform-origin:0 50%}
+.list{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:34px}
+.row{display:flex;align-items:center;gap:36px;padding:38px 40px;font-weight:700;font-size:60px;line-height:1.3;border-radius:38px;overflow-wrap:anywhere}
+.badge{flex:none;width:96px;height:96px;border-radius:30px;background:linear-gradient(145deg,var(--a),var(--b));display:flex;align-items:center;justify-content:center}
+.badge svg{width:60px;height:60px}
+.cmp{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:42px}
+.card{display:flex;align-items:center;gap:40px;padding:52px 48px;font-weight:700;font-size:56px;line-height:1.3;border-radius:44px;overflow-wrap:anywhere}
+.card i{flex:none;width:118px;height:118px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:70px}
+.bad{background:linear-gradient(150deg,rgba(255,77,94,.3),rgba(255,77,94,.1));border-color:rgba(255,110,125,.55)}
+.good{background:linear-gradient(150deg,rgba(46,204,113,.3),rgba(46,204,113,.1));border-color:rgba(90,230,150,.55)}
+.bad i{background:#ff4d5e}
+.good i{background:#1fb866}
+.stat{position:absolute;left:60px;right:60px;top:790px;text-align:center;font-weight:800;line-height:1.2;color:var(--a);text-shadow:0 24px 60px rgba(0,0,0,.5)}
+.label{position:absolute;left:100px;right:100px;top:1140px;text-align:center;font-weight:600;font-size:64px;line-height:1.35}
+.rays{position:absolute;left:-60px;top:380px;width:1200px;height:1200px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.07) 0 7deg,transparent 7deg 20deg);-webkit-mask-image:radial-gradient(circle,#000 15%,transparent 68%)}
+.phone{position:absolute;left:240px;top:620px;width:600px;height:770px;border-radius:80px;background:#0b1020;border:12px solid #1d2540;box-shadow:0 60px 110px rgba(0,0,0,.55);overflow:hidden;color:#101828}
+.screen{position:absolute;inset:14px;border-radius:56px;background:#f5f7fb;padding:40px 30px}
+.screen h4{font-size:40px;line-height:1.3;margin-bottom:28px}
+.opt{display:flex;align-items:center;gap:22px;font-size:34px;line-height:1.3;font-weight:600;padding:22px 24px;border-radius:26px;background:#fff;margin-bottom:18px;box-shadow:0 6px 18px rgba(16,24,40,.08)}
+.opt u{flex:none;width:28px;height:28px;border-radius:50%;background:#c9d2e3}
+.bubble{background:#fff;border-radius:8px 36px 36px 36px;padding:34px;font-size:40px;line-height:1.45;font-weight:600;box-shadow:0 12px 30px rgba(16,24,40,.12);transform-origin:0 0}
+.photo{position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.2) 34%,rgba(0,0,0,.1) 60%,rgba(0,0,0,.85) 84%)}
+.logo{position:absolute;left:240px;top:660px;width:600px;height:340px;display:flex;align-items:center;justify-content:center;font-size:100px;font-weight:800;text-align:center;line-height:1.2}
+.logo img{max-width:100%;max-height:100%;object-fit:contain}
+.cta{position:absolute;left:100px;right:100px;display:flex;justify-content:center}
+.cta b{display:block;padding:40px 80px;border-radius:90px;background:linear-gradient(120deg,var(--a),var(--b));color:var(--on);font-size:62px;line-height:1.3;text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.45),inset 0 4px 0 rgba(255,255,255,.35)}
+.tap{position:absolute;left:540px;width:90px;height:90px;margin:-45px;border-radius:50%;border:8px solid #fff;opacity:0}
+.cursor{position:absolute;left:540px;width:100px;height:130px;filter:drop-shadow(0 10px 10px rgba(0,0,0,.4))}
+.site{position:absolute;left:80px;right:80px;top:1384px;text-align:center;font-size:48px;font-weight:600;opacity:.85}
+.caps{position:absolute;left:60px;right:60px;top:1470px;height:240px;z-index:40}
+.cap{position:absolute;left:0;right:0;top:0;text-align:center;font-weight:800;font-size:60px;line-height:1.55;visibility:hidden;text-shadow:0 4px 18px rgba(0,0,0,.75)}
+.hi .cap{font-weight:700}
+.cap span{display:inline-block;padding:0 14px;border-radius:18px}
+</style>
+</head>
+<body>
+<div id="root" class="__LANG__" data-composition-id="root" data-start="0" data-duration="__DURATION__" data-width="1080" data-height="1920">
+<!--__AUDIO__-->
+</div>
+<script src="gsap.min.js"></script>
+<script src="icons.js"></script>
+<script>
+// one page for both jobs: the renderer fills in DATA; the editor preview sends it by message
+const DATA = /*__DATA__*/null;
+let D, tl, base, A, B, ON, END, points, bars;
+const out = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const root = document.getElementById('root');
+const lum = h => { const c = [1,3,5].map(i => parseInt(h.substr(i,2),16)/255).map(v => v <= .03928 ? v/12.92 : ((v+.055)/1.055)**2.4); return .2126*c[0] + .7152*c[1] + .0722*c[2]; };
+const con = (a,b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+.05) / (Math.min(x,y)+.05); };
+const mix = (a,b,k) => '#' + [1,3,5].map(i => Math.round(parseInt(a.substr(i,2),16)*(1-k) + parseInt(b.substr(i,2),16)*k).toString(16).padStart(2,'0')).join('');
+const el = (parent, cls, html = '', style = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; e.style.cssText = style; parent.append(e); return e; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const icon = (name, m, k) => `<svg viewBox="-110 -110 220 220">${(I[name] || I.star)(m, k, 2)}</svg>`;
+const rgba = (h,a) => `rgba(${[1,3,5].map(i => parseInt(h.substr(i,2),16)).join(',')},${a})`;
+function build(data) {
+D = data; END = D.duration; points = 0; tl = gsap.timeline({paused: true});
+root.innerHTML = ''; root.className = D.lang === 'hi' ? 'hi' : '';
+// theme from the brand colours: a dark base, then the two colours that stand out most on it
+base = lum(D.colors[0]) < .06 ? D.colors[0] : mix(D.colors[0], '#000000', .72);
+const acc = D.colors.slice(1).sort((x,y) => con(y,base) - con(x,base));
+A = acc[0] || '#ffb703'; B = acc[1] || A; ON = con(A,'#101828') > con(A,'#ffffff') ? '#101828' : '#ffffff';
+for (const [k,v] of [['--a',A],['--b',B],['--on',ON]]) root.style.setProperty(k, v);
+
+// background: slow drifting light, shared by every scene so the video feels like one piece
+const bg = el(root, 'layer', '', `background:linear-gradient(165deg, ${mix(base,'#ffffff',.07)}, ${base} 45%, ${mix(base,'#000000',.55)})`);
+[[-380,-260,1300,B,.55],[240,560,1200,A,.26],[-420,1250,1350,mix(B,A,.4),.38]].forEach(([x,y,s,c,a], i) => {
+  const g = el(bg, 'glow', '', `left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:radial-gradient(circle, ${rgba(c,a)}, ${rgba(c,0)} 68%)`);
+  tl.fromTo(g, {x:0,y:0}, {x:[260,-300,220][i], y:[180,-140,-240][i], duration:END, ease:'sine.inOut'}, 0);
+});
+tl.fromTo(el(bg, 'grid'), {y:0}, {y:-70, duration:END, ease:'none'}, 0);
+el(bg, 'vig');
+
+bars = el(root, 'bars', D.scenes.map(() => '<i><b></b></i>').join(''));
+if (D.brand.logo) el(root, 'brandchip', `<img src="${esc(D.brand.logo)}" alt="">`);
+else if (D.brand.name && D.brand.name !== 'Your brand') el(root, 'brandchip', esc(D.brand.name));
+
+function title(box, text, at, top, size) {
+  const words = String(text).split(/\s+/).filter(Boolean), n = [...text].length;
+  const t = el(box, 'title', words.map((w,i) => `<span class="w${words.length > 2 && i >= words.length - Math.ceil(words.length/3) ? ' accent' : ''}"><span>${esc(w)}</span></span>`).join(' '),
+    `top:${top}px;font-size:${size || (n <= 22 ? 110 : n <= 40 ? 92 : 74)}px`);
+  // the opening headline is there from the first frame, which platforms often use as the thumbnail
+  if (at > 0) tl.fromTo(t.querySelectorAll('.w>span'), {yPercent:115, rotation:5}, {yPercent:0, rotation:0, duration:.7, ease:'expo.out', stagger:.07}, at + .12);
+  return t;
+}
+const rise = (e, at, from = {}) => tl.fromTo(e, {autoAlpha:0, y:110, scale:.9, ...from}, {autoAlpha:1, x:0, y:0, scale:1, rotation:0, rotationX:0, duration:.75, ease:'back.out(1.5)'}, at);
+const float = (e, at, len, px = 18) => tl.to(e, {y:`-=${px}`, duration:Math.max(1, len)/2, ease:'sine.inOut', yoyo:true, repeat:1}, at);
+function tile(box, name, at, len, y) {
+  [520, 740].forEach((s,i) => { const r = el(box, 'ring', '', `top:${y+190}px;width:${s}px;height:${s}px;margin:${-s/2}px 0 0 ${-s/2}px`); tl.fromTo(r, {scale:.4, autoAlpha:0}, {scale:1, autoAlpha:1-i*.45, duration:1.1, ease:'expo.out'}, at+.3+i*.12); tl.to(r, {scale:1.08, duration:Math.max(1,len-1.6), ease:'sine.inOut'}, at+1.5); });
+  const e = el(box, 'tile', icon(name, '#ffffff', mix(B,'#000000',.15)), `top:${y}px`);
+  tl.fromTo(e, {scale:0, rotation:-35}, {scale:1, rotation:0, duration:.9, ease:'back.out(1.7)'}, at+.22);
+  float(e, at+1.2, len-1.3, 30);
+  [[120,-10,34],[920,60,22],[170,370,20],[900,350,40]].forEach(([x,dy,s],i) => { const d = el(box, 'glow', '', `left:${x}px;top:${y+dy}px;width:${s}px;height:${s}px;background:${i%2 ? B : A}`); tl.fromTo(d, {scale:0}, {scale:1, duration:.5, ease:'back.out(3)'}, at+.55+i*.1); tl.to(d, {y:i%2 ? 46 : -46, duration:Math.max(1,len-1), ease:'sine.inOut'}, at+1); });
+}
+
+const V = {
+  hook(box, s, at, len) { title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); tile(box, s.icon, at, len, 900); },
+  point(box, s, at, len) {
+    if (points++ % 2) { title(box, s.title, at, 290); tile(box, s.icon, at, len, 820); return; }
+    title(box, s.title, at, 250);
+    const w = el(box, 'win glass', `<div class="bar"><u></u><u></u><u></u><em></em></div><div class="hero">${icon(s.icon, '#ffffff', mix(B,'#000000',.15))}</div>`);
+    rise(w, at+.25, {rotationX:24, transformPerspective:1400, y:220});
+    tl.fromTo(w.querySelector('.hero'), {scaleX:0}, {scaleX:1, duration:.7, ease:'expo.out'}, at+.55);
+    tl.fromTo(w.querySelector('.hero svg'), {scale:0}, {scale:1, duration:.6, ease:'back.out(2)'}, at+.85);
+    [[40,430,500,44],[40,498,360,32],[40,556,246,96],[307,556,246,96],[574,556,246,96]].forEach(([x,y,wd,h],i) => tl.fromTo(el(w,'block','',`left:${x}px;top:${y}px;width:${wd}px;height:${h}px`), {scaleX:0}, {scaleX:1, duration:.55, ease:'expo.out'}, at+.8+i*.14));
+    float(w, at+1.6, len-1.7, 16);
+  },
+  list(box, s, at, len) {
+    title(box, s.title, at, 260);
+    const list = el(box, 'list'), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
+    rows.forEach((x,i) => { const r = el(list, 'row glass', `<div class="badge"><svg viewBox="-30 -30 60 60"><path d="M-17 1L-5 13L18 -13" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60"/></svg></div><div>${esc(x)}</div>`);
+      rise(r, at+.55+i*step, {x:220, y:0, scale:.94}); tl.fromTo(r.querySelector('path'), {strokeDashoffset:60}, {strokeDashoffset:0, duration:.4}, at+.85+i*step); });
+  },
+  compare(box, s, at) {
+    title(box, s.title, at, 260);
+    const c = el(box, 'cmp');
+    rise(el(c, 'card glass bad', `<i>✕</i><div>${esc(s.items[0])}</div>`), at+.45, {x:-260, y:0});
+    rise(el(c, 'card glass good', `<i>✓</i><div>${esc(s.items[1])}</div>`), at+Math.max(1.2, s.voice*.45), {x:260, y:0});
+  },
+  stat(box, s, at, len) {
+    const rays = el(box, 'rays'); tl.fromTo(rays, {rotation:0, autoAlpha:0}, {rotation:40, autoAlpha:1, duration:len, ease:'none'}, at);
+    title(box, s.title, at, 280);
+    const n = [...String(s.big)].length, e = el(box, 'stat', esc(s.big), `font-size:${n<=4?340:260}px;white-space:nowrap`);
+    for (let z = parseInt(e.style.fontSize); z > 80 && e.scrollWidth > e.clientWidth; z -= 6) e.style.fontSize = z + 'px';
+    tl.fromTo(e, {scale:2.2, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.55, ease:'expo.in'}, at+.3);
+    tl.fromTo(e, {scale:1}, {scale:1.07, duration:.18, yoyo:true, repeat:1, immediateRender:false}, at+.87);
+    if (s.items[0]) rise(el(box, 'label', esc(s.items[0])), at+1);
+  },
+  steps(box, s, at) {
+    title(box, s.title, at, 230);
+    const p = el(box, 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`), sc = p.firstChild, tap = Math.min(Math.max(s.tap|0,0), s.items.length-1);
+    rise(p, at+.25, {y:300});
+    const rows = s.items.slice(0,5).map((x,i) => { const o = el(sc, 'opt', `<u></u><span>${esc(x)}</span>`); rise(o, at+.6+i*.14, {x:80, y:0, scale:1}); return o; });
+    const hit = at + Math.max(1.6, s.voice*.55);
+    if (rows[tap]) { tl.to(rows[tap], {backgroundColor:'#1fb866', color:'#ffffff', scale:1.05, duration:.3, ease:'back.out(2)'}, hit); tl.to(rows[tap].querySelector('u'), {backgroundColor:'#ffffff', duration:.2}, hit); }
+  },
+  message(box, s, at) {
+    title(box, s.title, at, 230);
+    const p = el(box, 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`);
+    rise(p, at+.25, {y:300});
+    tl.fromTo(el(p.firstChild, 'bubble', esc(s.items[0])), {scale:0}, {scale:1, duration:.6, ease:'back.out(1.6)'}, at+.9);
+  },
+  photo(box, s, at, len) {
+    const img = document.createElement('img'); img.className = 'photo'; img.src = s.photo; box.append(img); el(box, 'shade');
+    tl.fromTo(img, {scale:1.04, x:-14}, {scale:1.18, x:14, duration:len, ease:'none'}, at);
+    title(box, s.title, at, 230);
+  },
+  cta(box, s, at, len) {
+    title(box, s.title, at, 270);
+    const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
+    if (named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
+    else tile(box, s.icon, at, len, 680);
+    const y = 1170;
+    if (s.big) {
+      const c = el(box, 'cta', `<b>${esc(s.big)}</b>`, `top:${y}px`), b = c.firstChild, press = at + Math.min(len-.9, 2.1);
+      rise(c, at+.8);
+      const cur = el(box, 'cursor', '<svg viewBox="0 0 20 26"><path d="M1 1v19l5-4 4 9 5-2-4-9h7z" fill="#fff" stroke="#101828" stroke-width="1.6" stroke-linejoin="round"/></svg>', `top:${y+90}px`);
+      tl.fromTo(cur, {x:330, y:260, autoAlpha:0}, {x:170, y:34, autoAlpha:1, duration:.8, ease:'power3.inOut'}, press-.8);
+      tl.to(b, {scale:.93, duration:.1, yoyo:true, repeat:1}, press); tl.to(cur, {scale:.85, duration:.1, yoyo:true, repeat:1}, press);
+      tl.fromTo(el(box, 'tap', '', `top:${y+85}px`), {x:170, scale:.3, autoAlpha:1}, {x:170, scale:3.4, autoAlpha:0, duration:.6, ease:'power2.out', immediateRender:false}, press+.08);
+      tl.fromTo(b, {scale:1}, {scale:1.05, duration:.35, yoyo:true, repeat:3, ease:'sine.inOut', immediateRender:false}, press+.35);
+    }
+    if (D.brand.site) rise(el(box, 'site', esc(D.brand.site)), at+1.1);
+  }
+};
+
+// scenes, transitions and captions
+const WIPE = .5;
+D.scenes.forEach((s, i) => {
+  const at = s.start, next = D.scenes[i+1]?.start ?? END, len = next - at;
+  const box = el(root, 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
+  tl.set(box, {visibility:'visible'}, at); if (i < D.scenes.length-1) tl.set(box, {visibility:'hidden'}, next + .03);
+  (V[s.type] || V.point)(inner, s, at, len);
+  tl.fromTo(inner, {scale:1}, {scale:1.045, duration:len, ease:'none'}, at);
+  if (i < D.scenes.length-1) tl.to(box, {x:-300, autoAlpha:0, duration:.22, ease:'power2.in'}, next - .2);
+  if (i) {
+    tl.fromTo(box, {x:420}, {x:0, duration:WIPE, ease:'expo.out', immediateRender:false}, at);
+    const streak = el(root, 'layer', '', `z-index:30;background:linear-gradient(105deg,transparent 30%,${rgba(A,.55)} 47%,${rgba(B,.45)} 55%,transparent 70%);visibility:hidden`);
+    tl.fromTo(streak, {xPercent:-100, visibility:'visible'}, {xPercent:100, duration:.55, ease:'power2.inOut', immediateRender:false}, at - .22);
+    tl.set(streak, {visibility:'hidden'}, at + .34);
+  }
+  tl.fromTo(bars.children[i].firstChild, {scaleX:0}, {scaleX:1, duration:len, ease:'none'}, at);
+});
+const caps = el(root, 'caps');
+D.scenes.forEach((s, i) => {
+  const groups = [...new Set((s.words || []).map(w => w.g))], next = D.scenes[i+1]?.start ?? END;
+  groups.forEach((g, j) => {
+    const ws = s.words.filter(w => w.g === g), first = s.start + (j ? ws[0].t : .1);
+    const end = j < groups.length-1 ? s.start + s.words.find(w => w.g === groups[j+1]).t : next;
+    const c = el(caps, 'cap', ws.map(w => `<span>${esc(w.w)}</span>`).join(' '));
+    tl.set(c, {visibility:'visible'}, first); tl.set(c, {visibility:'hidden'}, Math.min(end, END) - .001);
+    tl.fromTo(c, {y:26, scale:.94}, {y:0, scale:1, duration:.22, ease:'back.out(2)', immediateRender:false}, first);
+    ws.forEach((w, k) => {
+      const span = c.children[k], on = s.start + w.t;
+      const off = k < ws.length-1 ? s.start + ws[k+1].t : Math.min(end, s.start + s.voice + .1);
+      tl.set(span, {backgroundColor:A, color:ON, textShadow:'none'}, on);
+      if (off > on) tl.set(span, {backgroundColor:'rgba(0,0,0,0)', color:'#ffffff', textShadow:'0 4px 18px rgba(0,0,0,.75)'}, off);
+    });
+  });
+});
+tl.set({}, {}, END);
+}
+
+window.__timelines = window.__timelines || {};
+if (DATA) { build(DATA); window.__timelines.root = tl; }
+else {
+  // editor preview: play the chosen scene with stand-in timing
+  let playing;
+  addEventListener('message', async e => {
+    if (e.origin !== location.origin || !e.data.preview) return;
+    await document.fonts.ready;
+    playing?.kill();
+    const d = e.data.data, LEN = 4.5;
+    d.scenes = d.scenes.map((s, i) => {
+      const words = String(s.say).split(/\s+/).filter(Boolean);
+      return {...s, start: i * LEN, voice: LEN - .5, words: words.map((w, k) => ({w, t: .15 + k * (LEN - 1) / words.length, g: Math.floor(k / 5)}))};
+    });
+    d.duration = d.scenes.length * LEN;
+    build(d);
+    const at = e.data.index * LEN;
+    tl.seek(at);
+    playing = tl.tweenFromTo(at, at + LEN - .5);
+  });
+}
+</script>
+</body>
+</html>

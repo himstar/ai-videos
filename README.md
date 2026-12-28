@@ -1,6 +1,6 @@
 # Reel Maker
 
-Turns a web page or pasted text into a vertical video (1080×1920) with voiceover, captions and music, in English or Hindi. Claude writes the script, you edit and approve it, and Gemini records the voice.
+Turns a web page or pasted text into a vertical video (1080×1920) with voiceover, captions and music, in English or Hindi. Claude writes the script, you edit and approve it, and Gemini records the voice. [HyperFrames](https://github.com/heygen-com/hyperframes) draws the video on your own computer.
 
 ## Set up
 
@@ -12,7 +12,7 @@ winget install OpenJS.NodeJS.LTS
 winget install Gyan.FFmpeg
 ```
 
-Close and reopen any terminal, then double-click `start.bat`. Edge, which comes with Windows, or Chrome draws the video.
+Node.js must be 22.19 or newer. Close and reopen any terminal, then double-click `start.bat`. The first start downloads the video renderer (about 130 MB). Edge, which comes with Windows, or Chrome draws the video.
 
 **macOS**
 
@@ -32,7 +32,11 @@ The app opens at http://127.0.0.1:8765.
 2. Paste a page link or text, pick Reel, Tutorial or Ad, the language and the length.
 3. Edit the script, tick that you have checked the facts, and click **Make video**.
 
-To use your own pictures or AI-drawn characters, see [docs/characters-guide.md](docs/characters-guide.md).
+To use your own pictures, add them as photos in the editor and choose the photo layout.
+
+## Video style
+
+The layouts and motion are in `hf/template.html`, used by both the editor preview and the finished video. HyperFrames is licensed under Apache 2.0. The animation library, GSAP, is free for commercial use under its [standard licence](https://gsap.com/standard-license), which is not an open-source licence.
 
 ## Good to know
 

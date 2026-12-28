@@ -151,7 +151,7 @@ def make(project, work, out, base_url, progress):
     f += f"amix={n}:normalize=0,apad=whole_dur={t},asplit[v][k];[{n}]volume=0.5[m];[m][k]sidechaincompress=threshold=0.03:ratio=5:release=350[d];[v][d]amix=2:normalize=0,loudnorm=I=-16:TP=-1.5,aresample={SR}[o]"
     ff(*sum((["-i", work / f"voice-{i}.wav"] for i in range(n)), []), "-i", work / "bed.wav", "-filter_complex", f, "-map", "[o]", "-t", t, work / "mix.wav")
     data = work / "timeline.json"; data.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
-    p = subprocess.Popen(["node", ROOT / "render.mjs", base_url, data, work / "mix.wav", out], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.Popen(["node", ROOT / "hf" / "render.mjs", base_url, data, work / "mix.wav", out], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     for line in p.stdout:
         if line.strip().isdigit(): progress("Drawing the video", 30 + int(int(line) * .69))
     if p.wait(): raise RuntimeError("Rendering failed: " + p.stderr.read()[-600:])
