@@ -1,6 +1,6 @@
 # Reel Maker
 
-Turns a web page or pasted text into a vertical video (1080×1920) with voiceover, captions and music, in English or Hindi. Claude writes the script, you edit and approve it, and Gemini records the voice. [HyperFrames](https://github.com/heygen-com/hyperframes) draws the video on your own computer.
+Turns a web page or pasted text into a vertical reel (1080×1920) or a widescreen YouTube video (1920×1080) with voiceover, captions and music, in English or Hindi. Claude writes the script, you edit and approve it, and Gemini records the voice. [HyperFrames](https://github.com/heygen-com/hyperframes) draws the video on your own computer.
 
 ## Set up
 
@@ -30,17 +30,45 @@ The app opens at http://127.0.0.1:8765.
 
 1. Set your name, logo, colours and monthly spending limit in **Brand & limits**.
 2. Paste a page link or text, pick Reel, Tutorial or Ad, the language and the length.
-3. Edit the script, tick that you have checked the facts, and click **Make video**.
+A layout that is missing its text lines fills them from that scene's voiceover, or changes to the Icon layout. **Find a free picture** searches Wikimedia Commons for public domain and CC0 images; logos remain trademarks. When Claude writes a script, it also asks for pictures that match the scenes, whatever the subject, and up to three are added. Automatic picks are limited to logos and simple drawings, never photos. For a page link, the article's own pictures are used: Claude sees them, puts each screenshot on its step and picks a spot to zoom to, which you can move by clicking the picture. Pictures you upload are sent to Claude too, so leave out anything private. Use only pages and pictures you have the rights to.
+3. Edit the script, pick the format, the logo style and a background (your brand colours, Cyberin Navy, Light or Sky, or your own photo added in Settings), an animation style and scene transition, tick that you have checked the facts, and click **Make video**.
+
+YouTube videos can be up to 3 minutes. Screenshots appear in a browser window, and a JPEG photo with no zoom spot fills the screen.
 
 To use your own pictures, add them as photos in the editor and choose the photo layout.
 
+## Share with your staff
+
+Set a team token in `.env`, then restart Reel Maker. Everyone signs in with it, and a sign-in lasts 30 days. Changing the token signs everyone out. It needs at least 6 characters; use random ones rather than a word or number someone could guess. To make one:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(6)[:6])"
+```
+
+```
+APP_TOKEN=paste-your-token-here
+```
+
+**Office network.** The window shows the address, such as `http://192.168.1.20:8765`. Windows may ask to let Python through the firewall: allow it for private networks only. This connection is not encrypted, so use it only on a network you trust.
+
+**Cloudflare tunnel.** Add `APP_HOST=127.0.0.1` to `.env` if the tunnel should be the only way in from other devices. Install and try it:
+
+```bash
+winget install Cloudflare.cloudflared
+cloudflared tunnel --url http://localhost:8765
+```
+
+That prints a temporary `trycloudflare.com` address, meant for testing. For everyday use, create a named tunnel on your own domain in the Cloudflare dashboard and point it at `http://localhost:8765`. Cloudflare Access can add a second check in front of it.
+
+Everyone who has the token can use your API keys' credit and change the settings, including the spending limit. Also set a limit in the Claude Console.
+
 ## Video style
 
-The layouts and motion are in `hf/template.html`, used by both the editor preview and the finished video. HyperFrames is licensed under Apache 2.0. The animation library, GSAP, is free for commercial use under its [standard licence](https://gsap.com/standard-license), which is not an open-source licence.
+The layouts and motion are in `hf/template.html` (reels) and `hf/wide.js` (YouTube), used by both the editor preview and the finished video. HyperFrames is licensed under Apache 2.0. The animation library, GSAP, is free for commercial use under its [standard licence](https://gsap.com/standard-license), which is not an open-source licence.
 
 ## Good to know
 
-- Only the computer running it can open the tool. It has no logins yet, so don't expose it to a network.
+- Without `APP_TOKEN`, only the computer running it can open the tool.
 - The spending limit covers estimated Claude and voice costs made by this tool. Also set a limit in the Claude Console.
 - Page text is sent to Anthropic, and voiceover text to Google. On Gemini's free tier, Google may use that text to improve its products.
 - Use only pages and pictures you have the rights to.

@@ -24,17 +24,18 @@ try {
   let n = 0;
   const local = async url => {
     if (!url) return '';
-    const r = await fetch(base + url);
+    const r = await fetch(base + url, {headers: {'x-reel-key': process.env.REEL_KEY || ''}});
     if (!r.ok) throw new Error('Could not read picture ' + url);
     const name = `picture-${++n}${extname(url) || '.png'}`;
     writeFileSync(join(dir, name), Buffer.from(await r.arrayBuffer()));
     return name;
   };
   data.brand.logo = await local(data.brand.logo);
-  for (const s of data.scenes) s.photo = await local(s.photo);
+  data.brand.backdrop = await local(data.background === 'photo' ? data.brand.backdrop : '');
+  for (const s of data.scenes) { s.photo = await local(s.photo); s.pic = await local(s.pic); }
 
   // a soft whoosh under each scene change
-  const cuts = data.scenes.slice(1).map(s => Math.max(0, Math.round((s.start - .2) * 1000)));
+  const cuts = data.transition === 'fade' ? [] : data.scenes.slice(1).map(s => Math.max(0, Math.round((s.start - .2) * 1000)));
   const inputs = ['-i', wav], chains = [];
   cuts.forEach((ms, i) => {
     inputs.push('-f', 'lavfi', '-i', `anoisesrc=d=0.45:c=pink:a=0.6:r=48000:seed=${i + 7}`);
@@ -46,11 +47,12 @@ try {
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', mixdown, '-map', '[o]', '-ar', '48000', join(dir, 'audio.wav')]);
 
   const audio = `<audio id="voice" data-start="0" data-duration="${data.duration}" data-track-index="2" src="audio.wav"></audio>`;
-  const values = {'__LANG__': data.lang === 'hi' ? 'hi' : 'en', '__DURATION__': String(data.duration), '<!--__AUDIO__-->': audio,
+  const [width, height] = data.shape === 'wide' ? [1920, 1080] : [1080, 1920];
+  const values = {'__W__': String(width), '__H__': String(height), '__LANG__': data.lang === 'hi' ? 'hi' : 'en', '__DURATION__': String(data.duration), '<!--__AUDIO__-->': audio,
     '/*__DATA__*/null': JSON.stringify(data).replace(/</g, '\\u003c')};
-  const html = readFileSync(join(here, 'template.html'), 'utf8').replace(/__LANG__|__DURATION__|<!--__AUDIO__-->|\/\*__DATA__\*\/null/g, k => values[k]);
+  const html = readFileSync(join(here, 'template.html'), 'utf8').replace(/__W__|__H__|__LANG__|__DURATION__|<!--__AUDIO__-->|\/\*__DATA__\*\/null/g, k => values[k]);
   writeFileSync(join(dir, 'index.html'), html);
-  copyFileSync(join(here, 'icons.js'), join(dir, 'icons.js'));
+  for (const f of ['icons.js', 'wide.js']) copyFileSync(join(here, f), join(dir, f));
   copyFileSync(join(here, 'node_modules/gsap/dist/gsap.min.js'), join(dir, 'gsap.min.js'));
 
   // no usage tracking, no self-updates, no add-on downloads

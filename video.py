@@ -1,5 +1,6 @@
 """Script -> Gemini voiceover -> timed captions + original music -> MP4."""
-import array, base64, json, math, re, subprocess, time, urllib.error, urllib.request, wave
+import array, base64, json, math, os, re, subprocess, time, urllib.error, urllib.request, wave
+import auth
 from config import ROOT, UserError, VOICE_USD_PER_TOKEN, check_cap, key, spend
 
 SR = 44100
@@ -98,22 +99,33 @@ def time_words(text, wav):
     return out
 
 
-def voiceover(project, work):
-    """One request per video gives the most natural flow; fall back to one per scene if the cuts look wrong."""
-    scenes = project["scenes"]; style = STYLE[project["kind"]]; full = work / "voice.wav"
-    speak(" <long pause> ".join(s["say"] for s in scenes), project["voice"], style, full)
-    raw, sr = read(full); dur = len(raw) / sr; cut = split([s["say"] for s in scenes], pauses(raw, sr), dur)
-    spans = []
-    if cut is not None:
-        ed = [0] + [x for g in cut for x in g] + [dur]; spans = [(max(0, ed[2 * i] - .04), min(dur, ed[2 * i + 1] + .12)) for i in range(len(scenes))]
-        rate = sum(len(s["say"]) for s in scenes) / sum(e - b for b, e in spans)
-        if any(not .45 < (e - b) / (len(s["say"]) / rate + .3) < 1.9 for s, (b, e) in zip(scenes, spans)): spans = []
+def chunks(scenes, limit=1600):
+    """Neighbouring scenes that are recorded together, so a long video doesn't become one huge request."""
+    out, size = [[]], 0
     for i, s in enumerate(scenes):
-        wav = work / f"voice-{i}.wav"
-        if spans:
-            b, e = spans[i]; ff("-ss", b, "-t", e - b, "-i", full, "-af", f"afade=t=out:st={max(0, e - b - .05)}:d=0.05", "-ar", SR, "-ac", 1, wav)
-        else:
-            one = work / f"one-{i}.wav"; speak(s["say"], project["voice"], style, one); ff("-i", one, "-ar", SR, "-ac", 1, wav)
+        if out[-1] and size + len(s["say"]) > limit: out.append([]); size = 0
+        out[-1].append(i); size += len(s["say"])
+    return out
+
+
+def voiceover(project, work):
+    """One request for a run of scenes gives the most natural flow; fall back to one per scene if the cuts look wrong."""
+    style = STYLE[project["kind"]]
+    for n, group in enumerate(chunks(project["scenes"])):
+        scenes = [project["scenes"][i] for i in group]; full = work / f"take-{n}.wav"
+        speak(" <long pause> ".join(s["say"] for s in scenes), project["voice"], style, full)
+        raw, sr = read(full); dur = len(raw) / sr; cut = split([s["say"] for s in scenes], pauses(raw, sr), dur)
+        spans = []
+        if cut is not None:
+            ed = [0] + [x for g in cut for x in g] + [dur]; spans = [(max(0, ed[2 * i] - .04), min(dur, ed[2 * i + 1] + .12)) for i in range(len(scenes))]
+            rate = sum(len(s["say"]) for s in scenes) / sum(e - b for b, e in spans)
+            if any(not .45 < (e - b) / (len(s["say"]) / rate + .3) < 1.9 for s, (b, e) in zip(scenes, spans)): spans = []
+        for j, (i, s) in enumerate(zip(group, scenes)):
+            wav = work / f"voice-{i}.wav"
+            if spans:
+                b, e = spans[j]; ff("-ss", b, "-t", e - b, "-i", full, "-af", f"afade=t=out:st={max(0, e - b - .05)}:d=0.05", "-ar", SR, "-ac", 1, wav)
+            else:
+                one = work / f"one-{i}.wav"; speak(s["say"], project["voice"], style, one); ff("-i", one, "-ar", SR, "-ac", 1, wav)
 
 
 def music(kind, dur, path):
@@ -151,7 +163,8 @@ def make(project, work, out, base_url, progress):
     f += f"amix={n}:normalize=0,apad=whole_dur={t},asplit[v][k];[{n}]volume=0.5[m];[m][k]sidechaincompress=threshold=0.03:ratio=5:release=350[d];[v][d]amix=2:normalize=0,loudnorm=I=-16:TP=-1.5,aresample={SR}[o]"
     ff(*sum((["-i", work / f"voice-{i}.wav"] for i in range(n)), []), "-i", work / "bed.wav", "-filter_complex", f, "-map", "[o]", "-t", t, work / "mix.wav")
     data = work / "timeline.json"; data.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
-    p = subprocess.Popen(["node", ROOT / "hf" / "render.mjs", base_url, data, work / "mix.wav", out], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.Popen(["node", ROOT / "hf" / "render.mjs", base_url, data, work / "mix.wav", out], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                         env={**os.environ, "REEL_KEY": auth.INTERNAL})
     for line in p.stdout:
         if line.strip().isdigit(): progress("Drawing the video", 30 + int(int(line) * .69))
     if p.wait(): raise RuntimeError("Rendering failed: " + p.stderr.read()[-600:])

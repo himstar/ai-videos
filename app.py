@@ -1,13 +1,16 @@
 """Reel Maker: a small local web app. Run ./start.command, then open http://127.0.0.1:8765"""
-import json, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
+import hmac, json, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import config, pages, video, writer
+import auth, config, pages, pictures, video, writer
+from fit import fit
 from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, usage
 
 PORT = 8765
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+LOOKS = {"background": ("brand", "navy", "light", "sky", "photo"), "style": ("smooth", "energetic", "minimal"), "transition": ("slide", "zoom", "fade"),
+         "shape": ("reel", "wide"), "logo": ("auto", "clear", "card", "white")}  # first is the default
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
 
@@ -17,7 +20,7 @@ def folder(pid):
     return DATA / pid
 
 
-PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
+PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
 
 
 def photos(d): return sorted((p for p in d.glob("photo-*.*")), key=lambda p: int(p.stem.split("-")[1]))
@@ -31,7 +34,8 @@ def store(d, stem, data):
 
 def brand():
     s = settings()
-    return {"lang": "en", "colors": s["colors"], "brand": {"name": s["brand"]["name"], "site": s["brand"]["site"], "logo": f"/brand/{s['brand']['logo']}" if s["brand"]["logo"] else ""}}
+    return {"lang": "en", "colors": s["colors"], "brand": {"name": s["brand"]["name"], "site": s["brand"]["site"], "logo": f"/brand/{s['brand']['logo']}" if s["brand"]["logo"] else "",
+                                                     "backdrop": f"/brand/{s['brand']['backdrop']}" if s["brand"].get("backdrop") else ""}}
 
 
 def clean(p, d):
@@ -39,7 +43,8 @@ def clean(p, d):
     if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
     voice = p.get("voice") if video.VOICES.get(p.get("voice"), ("",))[0] == p["lang"] else next(v for v, x in video.VOICES.items() if x[0] == p["lang"])
     names = [x.name for x in photos(d)]; scenes = []
-    if not 2 <= len(p.get("scenes") or []) <= 14: raise UserError("A video needs between 2 and 14 scenes.")
+    wide = p.get("shape") == "wide"; most, letters = (32, 3600) if wide else (14, 1600)
+    if not 2 <= len(p.get("scenes") or []) <= most: raise UserError(f"This video needs between 2 and {most} scenes.")
     for i, s in enumerate(p["scenes"], 1):
         t = s.get("type"); say = re.sub(r"[<>\[\]{}*#_|]", " ", str(s.get("say", ""))); say = re.sub(r"\s+", " ", say).strip()[:400]
         title = str(s.get("title", "")).strip()[:70]; items = [str(x).strip()[:120] for x in (s.get("items") or []) if str(x).strip()][:5]
@@ -48,15 +53,51 @@ def clean(p, d):
         if len(items) < NEEDS.get(t, 0): raise UserError(f"Scene {i} needs {NEEDS[t]} text line{'s' if NEEDS[t] > 1 else ''} for this layout.")
         big = str(s.get("big", "")).strip()[:40]
         if t == "stat" and not big: raise UserError(f"Scene {i} needs a number to show.")
-        photo = ""
+        photo, card, pic = "", False, ""
+        n = int(s.get("pic") or 0)
+        if t in ("hook", "point") and 1 <= n <= len(names): pic = f"/files/{d.name}/{names[n - 1]}"
         if t == "photo":
             n = int(s.get("photo") or 0)
             if not 1 <= n <= len(names): raise UserError(f"Scene {i} needs a photo. Add one or choose another layout.")
-            photo = f"/files/{d.name}/{names[n - 1]}"
+            photo = f"/files/{d.name}/{names[n - 1]}"; card = pictures.card(d / names[n - 1])
+        x, y = (min(100, max(0, int(s.get(k) or 0))) for k in ("focus_x", "focus_y"))
+        focus = [x, y] if t == "photo" and card and (x or y) else None
         if not video.END.search(say): say += "।" if p["lang"] == "hi" else "."
-        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo})
-    if sum(len(s["say"]) for s in scenes) > 1600: raise UserError("The voiceover is too long. Keep videos under about 90 seconds.")
-    return {**brand(), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes}
+        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus})
+    if sum(len(s["say"]) for s in scenes) > letters: raise UserError(f"The voiceover is too long. Keep this video under about {'4 minutes' if wide else '90 seconds'}.")
+    return {**brand(), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
+            **{k: p.get(k) if p.get(k) in v else v[0] for k, v in LOOKS.items()}}
+
+
+def article_pictures(d, page, limit=8):
+    """Save the article's screenshots as photos. Icons, avatars and tracking dots are too small to keep."""
+    near = {}
+    listed = page["pictures"] or ([{"url": page["image"], "near": ""}] if page["image"] else [])
+    for p in listed:
+        if len(near) == limit: break
+        try: name = store(d, f"photo-{len(near) + 1}", pages.get(p["url"], 8_000_000)[0])
+        except UserError: continue   # one missing picture shouldn't stop the script
+        s = pictures.size(d / name)
+        if s and (s[0] < 320 or s[1] < 180): (d / name).unlink()
+        else: near[name] = p["near"]
+    return near
+
+
+def illustrate(d, scenes, limit=3):
+    """Add free pictures to the scenes that ask for one. Returns what was added, for the editor to show."""
+    added, used, stop = [], {}, time.time() + 30
+    for i, s in enumerate(scenes, 1):
+        if s["type"] not in ("hook", "point") or not s.get("picture") or time.time() > stop: continue
+        try:
+            hit = pictures.best(s["picture"])
+            if not hit: continue
+            if hit["url"] not in used:
+                if len(used) == limit: continue
+                store(d, f"photo-{len(photos(d)) + 1}", pictures.fetch(hit["url"])); used[hit["url"]] = len(photos(d))
+                added.append({**hit, "scene": i})
+            s["pic"] = used[hit["url"]]
+        except UserError: break  # pictures are a bonus, never a reason to lose the script
+    return added
 
 
 def run(pid, project, d):
@@ -66,7 +107,7 @@ def run(pid, project, d):
         work = d / "work"; shutil.rmtree(work, ignore_errors=True); work.mkdir()
         try:
             video.make(project, work, d / "new.mp4", f"http://127.0.0.1:{PORT}", progress)
-            (d / "new.mp4").replace(d / "video.mp4"); (d / "done.json").write_text(json.dumps({"name": project["name"], "kind": project["kind"], "lang": project["lang"], "seconds": project["duration"], "at": time.time()}, ensure_ascii=False), encoding="utf-8")
+            (d / "new.mp4").replace(d / "video.mp4"); (d / "done.json").write_text(json.dumps({"name": project["name"], "kind": project["kind"], "lang": project["lang"], "shape": project["shape"], "seconds": project["duration"], "at": time.time()}, ensure_ascii=False), encoding="utf-8")
             job.update(state="done", pct=100, seconds=project["duration"])
         except UserError as e: job.update(state="error", error=str(e))
         except Exception:
@@ -78,7 +119,7 @@ def state():
     done = []
     for f in sorted(DATA.glob("*/done.json"), key=lambda f: -f.stat().st_mtime)[:12]: done.append({"id": f.parent.name, **json.loads(f.read_text(encoding="utf-8"))})
     s = settings()
-    return {"claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
+    return {"login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
             "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.VOICES.items()], "icons": sorted(writer.ICONS), "recent": done}
 
 
@@ -86,30 +127,49 @@ def post(path, q, body):
     if path == "/api/project": pid = secrets.token_hex(6); (DATA / pid).mkdir(); return {"id": pid}
     if path == "/api/logo":
         s = settings(); s["brand"]["logo"] = store(DATA, f"logo-{secrets.token_hex(3)}", body); save_settings(s); return state()
+    if path == "/api/backdrop":
+        s = settings(); s["brand"]["backdrop"] = store(DATA, f"backdrop-{secrets.token_hex(3)}", body); save_settings(s); return state()
     if path == "/api/photo":
         d = folder(q.get("id")); n = len(photos(d)) + 1
         if n > 10: raise UserError("Up to 10 photos per video.")
-        return {"photo": store(d, f"photo-{n}", body), "count": n}
+        name = store(d, f"photo-{n}", body)
+        return {"photo": name, "count": n, "card": pictures.card(d / name)}
     p = json.loads(body or b"{}")
     if path == "/api/write":
         d = folder(p.get("id")); text, title, cut = str(p.get("text") or "").strip(), "", False
         if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
+        uploaded, near = len(photos(d)), {}
         if p.get("url"):
             if not key("ANTHROPIC_API_KEY"): raise UserError("Claude isn't connected yet. Add your Claude API key, or start with a blank script.")
             r = pages.read(str(p["url"]).strip()); text = r["text"]; title = r["title"]; cut = r["cut"]
-            if p.get("page_photo") and r["image"] and not photos(d):
-                try: store(d, "photo-1", pages.get(r["image"], 12_000_000)[0])
-                except UserError: pass  # the lead photo is optional
+            if p.get("page_photo") and not uploaded: near = article_pictures(d, r)
         if len(text) < 40: raise UserError("Paste a link, or at least a few sentences of text.")
         cut = cut or len(text) > pages.LIMIT
-        out = writer.write(text[:pages.LIMIT], title, p["kind"], p["lang"], min(75, max(15, int(p.get("seconds") or 30))), str(p.get("note") or "")[:500], len(photos(d)))
-        return {**out, "photos": [x.name for x in photos(d)], "cut": cut}
+        shape = "wide" if p.get("shape") == "wide" else "reel"
+        out = writer.write(text[:pages.LIMIT], title, p["kind"], p["lang"], min(200 if shape == "wide" else 75, max(15, int(p.get("seconds") or 30))), shape, str(p.get("note") or "")[:500],
+                           [{"near": near.get(x.name, ""), "data": pictures.small(x)} for x in photos(d)])
+        out["scenes"] = [fit(s, len(photos(d)), i)[0] for i, s in enumerate(out["scenes"], 1)]
+        found = []
+        if p.get("find_picture") and not uploaded: found = illustrate(d, out["scenes"])
+        return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)], "found": found, "cut": cut}
+    if path == "/api/fit":
+        return {"scene": fit(p["scene"], int(p.get("photos") or 0))[0]}
+    if path == "/api/images":
+        return {"results": pictures.search(p.get("q"))}
+    if path == "/api/image":
+        d = folder(p.get("id")); n = len(photos(d)) + 1
+        if n > 10: raise UserError("Up to 10 photos per video.")
+        name = store(d, f"photo-{n}", pictures.fetch(p.get("url")))
+        return {"photo": name, "count": n, "card": pictures.card(d / name)}
     if path == "/api/render":
-        d = folder(p.get("id")); project = clean(p, d)
+        d = folder(p.get("id"))
+        fitted = [fit(s, len(photos(d)), i) for i, s in enumerate(p.get("scenes") or [], 1)]
+        p["scenes"] = [s for s, _ in fitted]; project = clean(p, d)
         if JOBS.get(d.name, {}).get("state") == "working": raise UserError("This video is already being made.")
         (d / "script.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
         JOBS[d.name] = {"state": "working", "step": "Waiting for its turn", "pct": 0}
-        threading.Thread(target=run, args=(d.name, project, d), daemon=True).start(); return {"ok": True}
+        threading.Thread(target=run, args=(d.name, project, d), daemon=True).start()
+        return {"ok": True, "scenes": p["scenes"], "notes": [note for _, note in fitted if note]}
     if path == "/api/settings":
         s = settings(); s["brand"].update(name=str(p["name"])[:60] or "Your brand", site=str(p["site"])[:60])
         if len(p["colors"]) != 4 or not all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in p["colors"]): raise UserError("Choose four colours.")
@@ -120,16 +180,37 @@ def post(path, q, body):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 60   # a device that stops sending doesn't hold a connection open
     def log_message(self, *a): pass
+    def end_headers(self):
+        for k, v in (("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "SAMEORIGIN"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
+        super().end_headers()
     def reply(self, code, data, kind="application/json"):
         if not isinstance(data, bytes): data = json.dumps(data, ensure_ascii=False).encode()
-        self.send_response(code); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff"); self.end_headers(); self.wfile.write(data)
+        self.send_response(code); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def redirect(self, to, cookie=None):
+        self.send_response(303); self.send_header("Location", to); self.send_header("Content-Length", "0")
+        if cookie: self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+    def login(self, u, posting):
+        if not posting:
+            said = {"e=wrong": "That token isn't right.", "e=wait": "Too many wrong tries. Wait ten minutes, then try again."}.get(u.query)
+            page = (ROOT / "web" / "login.html").read_bytes().replace(b"<!--message-->", f'<p class="bad" role="alert">{said}</p>'.encode() if said else b"")
+            return self.reply(200, page, TYPES["html"])
+        n = int(self.headers.get("Content-Length") or 0)
+        if not 0 < n <= 2000: self.close_connection = True; return self.redirect("/login")
+        given = dict(urllib.parse.parse_qsl(self.rfile.read(n).decode("utf-8", "replace"))).get("token", "")
+        who = self.client_address[0]
+        # through a Cloudflare tunnel every visitor arrives from this computer, so count them by their real address
+        if who == "127.0.0.1": who = self.headers.get("Cf-Connecting-Ip") or who
+        result = auth.attempt(who, given)
+        print(f"Sign-in from {who}: " + {"ok": "accepted", "wrong": "wrong token", "wait": "locked after too many wrong tries"}[result], flush=True)
+        if result != "ok": return self.redirect(f"/login?e={result}")
+        return self.redirect("/", auth.session(self.headers.get("X-Forwarded-Proto") == "https"))
     def file(self, f, download=None):
         size = f.stat().st_size; a, b = 0, size - 1; m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
         if m and int(m[1]) < size: a, b = int(m[1]), min(int(m[2] or b), b)
         self.send_response(206 if m else 200); self.send_header("Content-Type", TYPES[f.suffix[1:]]); self.send_header("Content-Length", str(b - a + 1)); self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
         if m: self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
         if download: self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{urllib.parse.quote(download)}")
         self.end_headers()
@@ -138,15 +219,26 @@ class Handler(BaseHTTPRequestHandler):
     def handle_one(self, posting):
         u = urllib.parse.urlsplit(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         try:
+            host = self.headers.get("Host") or ""
+            # without a login wall only this computer's own address is accepted; a form or script must come from our own page
+            if (not auth.TOKEN and host not in HOSTS) or (posting and self.headers.get("Origin") not in (f"http://{host}", f"https://{host}")):
+                self.close_connection = True; return self.reply(403, {"error": "Not allowed."})
+            if auth.TOKEN:
+                if u.path == "/login": return self.login(u, posting)
+                renderer = not posting and u.path.startswith(("/files/", "/brand/")) and hmac.compare_digest((self.headers.get("X-Reel-Key") or "").encode(), auth.INTERNAL.encode())
+                if not renderer and not auth.signed_in(self.headers.get("Cookie")):
+                    self.close_connection = True   # nothing is read from someone who hasn't signed in
+                    if posting or u.path.startswith("/api/"): return self.reply(401, {"error": "Please sign in again."})
+                    return self.redirect("/login")
+                if posting and u.path == "/logout": self.close_connection = True; return self.redirect("/login", auth.signed_out())
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 15_000_000: self.close_connection = True; return self.reply(413, {"error": "That file is too large (15 MB maximum)."})
+            if not 0 <= n <= 15_000_000: self.close_connection = True; return self.reply(413, {"error": "That file is too large (15 MB maximum)."})
             body = self.rfile.read(n) if n else b""
-            if self.headers.get("Host") not in HOSTS or (posting and self.headers.get("Origin") not in {f"http://{h}" for h in HOSTS}): return self.reply(403, {"error": "Not allowed."})
             if posting: return self.reply(200, post(u.path, q, body))
             if u.path in PAGES: return self.file(ROOT / PAGES[u.path])
             if u.path == "/api/state": return self.reply(200, state())
             if u.path == "/api/job": return self.reply(200, JOBS.get(q.get("id"), {"state": "none"}))
-            m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/(logo-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)
+            m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/((?:logo|backdrop)-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)
             f = DATA / m[1] / m[2] if m else DATA / b[1] if b else None
             if f and f.is_file(): return self.file(f, (re.sub(r'[\\/:*?"<>|]', "", q["name"])[:80] or "video") + ".mp4" if q.get("name") else None)
             self.reply(404, {"error": "Not found."})
@@ -164,6 +256,11 @@ class Server(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    print(f"Reel Maker is running. Open http://127.0.0.1:{PORT}  (press Ctrl+C to stop)", flush=True)
-    try: Server(("127.0.0.1", PORT), Handler).serve_forever()
+    if auth.TOKEN and len(auth.TOKEN) < auth.SHORTEST:
+        sys.exit(f"APP_TOKEN in .env is too short. Use at least {auth.SHORTEST} characters, or leave it empty to use Reel Maker on this computer only.")
+    host = auth.address()
+    print(f"Reel Maker is running. Open http://127.0.0.1:{PORT}  (press Ctrl+C to stop)")
+    if host == "0.0.0.0" and auth.network_ip(): print(f"Staff on your network: http://{auth.network_ip()}:{PORT}")
+    print("Sign-in with APP_TOKEN is on." if auth.TOKEN else "No APP_TOKEN in .env, so only this computer can open it.", flush=True)
+    try: Server((host, PORT), Handler).serve_forever()
     except KeyboardInterrupt: sys.exit(0)

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Reel Maker</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--fg:#171717;--mut:#666;--line:#eaeaea;--inv:#171717;--invfg:#fff;--bad:#c50000}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#0a0a0a;--fg:#ededed;--mut:#a1a1a1;--line:#242424;--inv:#ededed;--invfg:#0a0a0a;--bad:#ff6166}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--fg);font:14px/1.55 "Geist","Inter",-apple-system,"Segoe UI",system-ui,sans-serif}
+form{width:min(360px,100%);padding:28px;background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.02em}
+p{color:var(--mut)}p.bad{color:var(--bad)}
+label{font-weight:500;font-size:13px;color:var(--mut)}
+input{width:100%;margin-top:6px;min-height:40px;padding:8px 12px;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px}
+input:focus{border-color:var(--fg)}
+button{height:40px;font:inherit;font-weight:500;cursor:pointer;background:var(--inv);color:var(--invfg);border:0;border-radius:6px}
+:focus-visible{outline:2px solid #0062d1;outline-offset:2px}
+</style></head><body>
+<form method="post" action="/login">
+  <h1>Reel Maker</h1>
+  <p>Enter the team access token to continue.</p>
+  <!--message-->
+  <label>Access token<input type="password" name="token" autocomplete="current-password" required autofocus maxlength="200"></label>
+  <button>Sign in</button>
+</form>
+</body></html>
