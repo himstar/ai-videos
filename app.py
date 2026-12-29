@@ -1,5 +1,5 @@
 """Reel Maker: a small local web app. Run ./start.command, then open http://127.0.0.1:8765"""
-import hmac, json, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
+import hmac, json, os, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import auth, config, gallery, pages, pictures, video, writer
@@ -70,7 +70,7 @@ def clean(p, d):
         if t == "stat" and not big: raise UserError(f"Scene {i} needs a number to show.")
         photo, card, pic, used = "", False, "", None
         n = int(s.get("pic") or 0)
-        if t in ("hook", "point", "cta") and 1 <= n <= len(names): used = d / names[n - 1]; pic = f"/files/{d.name}/{used.name}"
+        if t != "photo" and 1 <= n <= len(names): used = d / names[n - 1]; pic = f"/files/{d.name}/{used.name}"
         x, y = (min(100, max(0, int(s.get(k) or 0))) for k in ("focus_x", "focus_y"))
         focus = None
         if t == "photo":
@@ -137,11 +137,19 @@ def run(pid, project, d):
         finally: shutil.rmtree(work, ignore_errors=True)
 
 
+def code():
+    """The program files as they are on disk now. An update changes them while this process still runs the old ones."""
+    return sorted((f.name, f.stat().st_mtime_ns) for f in ROOT.glob("*.py"))
+
+
+STARTED = code()
+
+
 def state():
     done = []
     for f in sorted(DATA.glob("*/done.json"), key=lambda f: -f.stat().st_mtime)[:12]: done.append({"id": f.parent.name, **json.loads(f.read_text(encoding="utf-8"))})
     s = settings()
-    return {"login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
+    return {"stale": code() != STARTED, "login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
             "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.VOICES.items()], "icons": sorted(writer.ICONS), "recent": done}
 
 
@@ -288,6 +296,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Windows would let a second copy share the port, and the old one would go on answering
+    allow_reuse_address = os.name != "nt"
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
 
@@ -296,8 +306,10 @@ if __name__ == "__main__":
     if auth.TOKEN and len(auth.TOKEN) < auth.SHORTEST:
         sys.exit(f"APP_TOKEN in .env is too short. Use at least {auth.SHORTEST} characters, or leave it empty to use Reel Maker on this computer only.")
     host = auth.address()
+    try: server = Server((host, PORT), Handler)
+    except OSError: sys.exit(f"Reel Maker is already running, or another program uses port {PORT}. Close the other Reel Maker window, then start it again.")
     print(f"Reel Maker is running. Open http://127.0.0.1:{PORT}  (press Ctrl+C to stop)")
     if host == "0.0.0.0" and auth.network_ip(): print(f"Staff on your network: http://{auth.network_ip()}:{PORT}")
     print("Sign-in with APP_TOKEN is on." if auth.TOKEN else "No APP_TOKEN in .env, so only this computer can open it.", flush=True)
-    try: Server((host, PORT), Handler).serve_forever()
+    try: server.serve_forever()
     except KeyboardInterrupt: sys.exit(0)

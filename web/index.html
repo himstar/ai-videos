@@ -84,6 +84,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
 #galGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .thumb{display:flex;flex-direction:column;gap:4px}.thumb .pick{height:auto;padding:4px}.thumb .pick:disabled{opacity:1;cursor:default}
 .thumb img{display:block;width:100%;height:100px;object-fit:contain;border-radius:4px}
+.chosen{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chosen:empty{display:none}.chosen .thumb{width:96px}.chosen .thumb img{height:64px;border:1px solid var(--line)}.chosen>span{flex-basis:100%}
 </style></head><body>
 <header><div class="mark"><i aria-hidden="true"></i>Reel Maker</div><div class="usage"><span id="spent"></span><div class="meter"><i id="meter"></i></div></div><button id="openGal">Gallery</button><button id="openSet">Settings</button><form id="out" method="post" action="/logout" hidden><button>Sign out</button></form></header>
 <main>
@@ -91,6 +92,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
 
 <section id="start">
   <h1>New video</h1><p class="soft">Claude drafts the script. Nothing is recorded until you approve it.</p>
+  <div id="old" class="note" hidden style="margin-top:16px"><b>Reel Maker needs a restart.</b> It was updated while it was running. Close every Reel Maker window, double-click <b>start.bat</b> (on a Mac, <b>start.command</b>) again, then reload this page.</div>
   <div id="noclaude" class="note" hidden style="margin-top:16px"><b>Claude isn't connected yet.</b> Add your key to the <b>.env</b> file in the reel-maker folder, save it, then reload this page. You can still start with a blank script.</div>
   <form id="form" class="new">
     <div class="panel stack">
@@ -100,6 +102,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
       <details><summary>Photos and extra instructions</summary><div class="stack">
         <label class="f">Anything Claude should know?<input id="note" maxlength="500" placeholder="Focus on the monsoon offer"></label>
         <label class="f">Your pictures, as many as you like<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+        <div id="mine" class="chosen"></div>
         <label><input type="checkbox" id="pagePhoto" checked>Use the pictures from the page link</label>
         <label><input type="checkbox" id="findPic" checked>Find free pictures for scenes that need one</label>
       </div></details>
@@ -176,12 +179,12 @@ let S,P=null,sel=0,busy=false,timer;
 async function api(path,body,raw){
   const r=await fetch(path,body===undefined?{}:{method:'POST',body:raw?body:JSON.stringify(body)}).catch(()=>{throw Error('Reel Maker has stopped. Start it again, then retry.')});
   if(r.status===401)location.href='/login';
-  const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+  const j=await r.json();if(!r.ok)throw Error(r.status===404&&j.error==='Not found.'?'Reel Maker needs a restart. Close its window, start it again, then reload this page.':j.error);return j}
 const fail=e=>{$('alert').textContent=e.message;$('alert').hidden=false;$('alert').scrollIntoView({block:'center'})},calm=()=>$('alert').hidden=true;
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
 function show(s){S=s;$('out').hidden=!s.login;const u=s.usage;$('spent').textContent=`$${(u.claude_usd+u.voice_usd).toFixed(2)} of $${s.settings.monthly_cap_usd.toFixed(2)} this month`;
   $('meter').style.width=Math.min(100,(u.claude_usd+u.voice_usd)/(s.settings.monthly_cap_usd||1)*100)+'%';
-  $('noclaude').hidden=s.claude;$('write').disabled=!s.claude;$('recentBox').hidden=!s.recent.length;
+  $('old').hidden=s.stale===false;$('noclaude').hidden=s.claude;$('write').disabled=!s.claude;$('recentBox').hidden=!s.recent.length;
   $('recent').replaceChildren(...s.recent.map(r=>el('div',{className:'clip'+(r.shape==='wide'?' wide':'')},el('video',{src:`/files/${r.id}/video.mp4#t=1.5`,controls:true,preload:'metadata'}),el('div',{},el('a',{href:`/files/${r.id}/video.mp4?name=${encodeURIComponent(r.name)}`,textContent:r.name,title:'Download'}),el('span',{className:'soft small',textContent:`${r.kind[0].toUpperCase()+r.kind.slice(1)} · ${r.lang==='hi'?'Hindi':'English'} · ${r.shape==='wide'?'YouTube':'Reel'} · ${Math.round(r.seconds)} sec`})))))}
 const refresh=async()=>show(await api('/api/state'));
 
@@ -193,7 +196,13 @@ function fitFrame(){const wide=$('shape').value==='wide',box=document.querySelec
   const shown=box.clientWidth||(wide?480:270);box.style.height=Math.round(shown*h/w)+'px';
   f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${shown/w})`}
 addEventListener('resize',fitFrame);
-async function begin(){const{id}=await api('/api/project',{});const p={id,photos:[],cards:[],bares:[]};for(const f of $('files').files)keep(p,await api('/api/photo?id='+id,f,true));return p}
+async function begin(){const{id}=await api('/api/project',{});const p={id,photos:[],cards:[],bares:[]};for(const{file}of mine)keep(p,await api('/api/photo?id='+id,file,true));return p}
+let mine=[];
+function listMine(){$('mine').replaceChildren(...mine.map(m=>el('div',{className:'thumb'},el('img',{src:m.src,alt:m.file.name,title:m.file.name}),
+  el('button',{type:'button',className:'x',textContent:'Remove',onclick:()=>{URL.revokeObjectURL(m.src);mine=mine.filter(x=>x!==m);listMine()}}))),
+  ...(mine.length?[el('span',{className:'small soft',textContent:`${mine.length} added. Choose again to add more.`})]:[]))}
+$('files').onchange=()=>{for(const file of $('files').files)if(!mine.some(m=>m.file.name===file.name&&m.file.size===file.size&&m.file.lastModified===file.lastModified))mine.push({file,src:URL.createObjectURL(file)});
+  $('files').value='';listMine()};
 // note a picture the server has added to this video
 function keep(p,a){p.photos[a.count-1]=a.photo;if(a.card&&!p.cards.includes(a.photo))p.cards.push(a.photo);if(a.bare&&!p.bares.includes(a.photo))p.bares.push(a.photo)}
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;calm();
@@ -201,11 +210,12 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;calm();
   busy=true;$('write').disabled=true;const b=Date.now(),tick=setInterval(()=>$('writing').textContent=`Claude is reading and writing… ${Math.round((Date.now()-b)/1000)} sec`,500);
   try{const p=await begin(),k=pick('kind'),l=pick('lang'),f=pick('shape');
     const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked});
-    open_({...r,id:p.id,kind:k,lang:l,shape:f});refresh()}
+    open_({...r,id:p.id,kind:k,lang:l,shape:f});forgetMine();refresh()}
   catch(x){fail(x)}finally{clearInterval(tick);$('writing').textContent='';busy=false;$('write').disabled=!S.claude}};
 $('blank').onclick=async()=>{calm();try{const p=await begin(),hi=pick('lang')==='hi',s=(type,title,say,icon,big='')=>({type,title,say,icon,big,items:[],tap:0,photo:0});
   open_({...p,kind:pick('kind'),lang:pick('lang'),shape:pick('shape'),name:'New video',caption:'',hashtags:[],check:[],scenes:hi?[s('hook','आपका शीर्षक','यहां अपनी पहली पंक्ति लिखें।','bulb'),s('point','पहली बात','यहां पहली बात लिखें।','star'),s('cta','आगे क्या करें','हमें फॉलो कीजिए।','heart','फॉलो करें')]:[s('hook','Your headline','Write your opening line here.','bulb'),s('point','First point','Write your first point here.','star'),s('cta','What to do next','Follow us for more.','heart','Follow us')]})}catch(x){fail(x)}};
 
+function forgetMine(){mine.forEach(m=>URL.revokeObjectURL(m.src));mine=[];listMine()}
 function info(lines){$('info').replaceChildren(...lines.map(t=>el('div',{textContent:t})));$('info').hidden=!lines.length}
 function open_(p){P=p;sel=0;P.cards=P.cards||[];P.bares=P.bares||[];$('picQ').value=p.scenes.find(s=>s.picture)?.picture||'';$('picGrid').replaceChildren();$('picMsg').textContent='';
   info([...(p.notes||[]),...(p.found||[]).map(f=>`Added "${f.title}" from Wikimedia Commons (${f.licence}) to scene ${f.scene}.${f.trademark?' It is a trademark, so use it only to talk about that product.':''}`)]);$('start').hidden=true;$('editor').hidden=false;$('name').textContent=p.name;$('cut').hidden=!p.cut;$('ok').checked=false;$('make').disabled=true;$('done').hidden=$('prog').hidden=true;
@@ -239,7 +249,7 @@ function draw(){
 async function fill(s,i){try{const{scene}=await api('/api/fit',{scene:s,photos:P.photos.length});
   if(scene.type===s.type&&P.scenes[i]===s){Object.assign(s,{items:scene.items||s.items,big:scene.big??s.big,photo:scene.photo??s.photo});draw()}}catch(x){fail(x)}}
 // every scene can take a picture; layouts without room for one become a Photo scene
-const SLOT=['hook','point','cta'];
+const SLOT=['hook','point','list','compare','stat','steps','message','cta'];
 const picNo=s=>s.type==='photo'?s.photo:SLOT.includes(s.type)?s.pic:0;
 const button=(textContent,onclick,className='x')=>el('button',{type:'button',className,textContent,onclick});
 function pictureRow(s,i){const n=picNo(s),row=el('div',{className:'picrow'});
@@ -247,13 +257,13 @@ function pictureRow(s,i){const n=picNo(s),row=el('div',{className:'picrow'});
   row.append(button(url(n)?'Change picture':'Add picture',()=>openGallery(i)));
   if(url(n)){row.append(button('Remove picture',()=>{if(s.type==='photo'){s.type='point';s.photo=0}else s.pic=0;draw();changed(i)}));
     if(P.bares.includes(P.photos[n-1]))row.append(el('label',{className:'small'},el('input',{type:'checkbox',checked:!!s.plate,onchange:e=>{s.plate=e.target.checked;changed(i)}}),'White card behind it'))}
+  if(url(n)&&s.type!=='photo'&&s.type!=='hook'&&s.type!=='cta')row.append(el('span',{className:'small soft',textContent:'To zoom in on part of it, choose the Screenshot or photo layout.'}))
   return row}
-function applyPicture(i,a){keep(P,a);const s=P.scenes[i];let note='';
+function applyPicture(i,a){keep(P,a);const s=P.scenes[i];
   // on an Icon scene, only a see-through picture stays beside the headline; a screenshot needs the layout that can highlight
-  if(s.type==='hook'||s.type==='cta'||(s.type==='point'&&a.bare))s.pic=a.count;
-  else{if(s.type!=='photo'){if(s.type!=='point')note=`Scene ${i+1} now uses the Screenshot or photo layout, so your picture can show. Change the layout back if you prefer the old one.`;s.type='photo';s.pic=0}
-    s.photo=a.count;s.focus_x=s.focus_y=s.focus_w=s.focus_h=0}
-  draw();changed(i);return note}
+  if(s.type!=='photo'&&!(s.type==='point'&&!a.bare))s.pic=a.count;
+  else{s.type='photo';s.pic=0;s.photo=a.count;s.focus_x=s.focus_y=s.focus_w=s.focus_h=0}
+  draw();changed(i)}
 // drag on the picture to frame the option being talked about; the video zooms to it
 function spotPicker(s,i){
   const img=el('img',{src:url(s.photo),alt:'Drag to draw a box around the option to highlight',draggable:false}),mark=el('i'),tools=el('div',{className:'tools'});
@@ -291,7 +301,7 @@ async function fillGallery(){const{pictures}=await api('/api/library');
     el('button',{type:'button',className:'pick',ariaLabel:'Use this picture',disabled:target===null,onclick:()=>choose(f)},el('img',{src:'/library/'+f,alt:'',loading:'lazy'})),
     button('Delete',async()=>{if(!confirm('Delete this picture from the gallery for everyone? Videos that already use it keep their copy.'))return;
       try{await api('/api/library/delete',{file:f});await fillGallery()}catch(x){$('galMsg').textContent=x.message}}))))}
-async function choose(f){const i=target;try{const a=await api('/api/library/use',{id:P.id,file:f});$('gal').close();const note=applyPicture(i,a);if(note)info([note])}catch(x){$('galMsg').textContent=x.message}}
+async function choose(f){const i=target;try{const a=await api('/api/library/use',{id:P.id,file:f});$('gal').close();applyPicture(i,a)}catch(x){$('galMsg').textContent=x.message}}
 $('galFiles').onchange=async()=>{const files=[...$('galFiles').files],bad=[];let last;
   for(const[n,f]of files.entries()){$('galMsg').textContent=`Adding ${n+1} of ${files.length}…`;try{last=(await api('/api/library',f,true)).file}catch(x){bad.push(`${f.name}: ${x.message}`)}}
   $('galFiles').value='';$('galMsg').textContent=bad.join(' ')||`Added ${files.length}.`;
@@ -309,7 +319,7 @@ function changed(i){sel=i;$('ok').checked=false;$('make').disabled=true;if(!busy
 function preview(lead){
   const n=P.scenes.reduce((a,s)=>a+s.say.length,0);$('len').textContent=`Scene ${sel+1} preview. Full video: about ${Math.round(n/(P.lang==='hi'?12.5:14)+P.scenes.length*.5)} sec`;
   const need={compare:2,stat:1,message:1};
-  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:SLOT.includes(s.type)?url(s.pic):'',bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
+  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:s.type==='photo'?'':url(s.pic),bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
   $('prev').contentWindow.postMessage({preview:1,index:sel,lead:lead===true,data:d},location.origin)}
 // a new style or transition is easiest to judge across a scene change, so show the move into scene 2 or later
 function restyle(){if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}

@@ -38,9 +38,12 @@ YouTube videos can be up to 3 minutes. Screenshots appear in a browser window, a
 ### Pictures
 
 - **Gallery:** every picture that is uploaded, picked or taken from a link is kept, and can be used again in any video. There is no limit on how many you add (15 MB each; JPG, PNG, WebP or GIF).
-- **Each scene:** **Add picture** or **Change picture** opens the gallery. A layout with no room for a picture becomes a Photo scene.
+- **Each scene:** **Add picture** or **Change picture** opens the gallery. Every layout can show one and keep its text. To zoom in on part of a picture, use the **Screenshot or photo** layout.
 - **Highlight:** drag on a screenshot to draw a box round the option. Choose a rectangle or oval, make the box bigger or smaller, and set the zoom.
 - **See-through PNGs** are shown as they are, with nothing behind them. Tick **White card behind it** if a dark one is hard to see.
+
+## Update
+Close every Reel Maker window, run `git pull`, then double-click `start.bat` (Mac: `start.command`) again. The running program does not change until it is restarted.
 
 ## Share with your staff
 

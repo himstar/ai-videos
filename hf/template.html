@@ -45,8 +45,8 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .badge{flex:none;width:1.6em;height:1.6em;border-radius:.5em;background:var(--badge);display:flex;align-items:center;justify-content:center}
 .badge svg{width:1em;height:1em}
 .cmp{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:42px}
-.card{display:flex;align-items:center;gap:40px;padding:52px 48px;font-weight:700;font-size:56px;line-height:1.3;border-radius:44px;overflow-wrap:anywhere}
-.card i{flex:none;width:118px;height:118px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:70px}
+.card{display:flex;align-items:center;gap:.7em;padding:.93em .86em;font-weight:700;font-size:56px;line-height:1.3;border-radius:44px;overflow-wrap:anywhere}
+.card i{flex:none;width:1.68em;height:1.68em;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:1.25em}
 .bad{background:linear-gradient(150deg,rgba(255,77,94,.3),rgba(255,77,94,.1));border-color:rgba(255,110,125,.55)}
 .good{background:linear-gradient(150deg,rgba(46,204,113,.3),rgba(46,204,113,.1));border-color:rgba(90,230,150,.55)}
 .bad i{background:#ff4d5e}
@@ -85,6 +85,11 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .arc{position:absolute;inset:0;background:radial-gradient(ellipse 120% 26% at 50% 108%,rgba(1,171,255,.28) 0 86%,rgba(1,171,255,.9) 87% 90%,transparent 91%)}
 .pic{position:absolute;left:90px;width:900px;height:540px;box-sizing:border-box;padding:56px;background:#fff;border-radius:56px;box-shadow:0 50px 90px rgba(0,0,0,.35)}
 .pic img{width:100%;height:100%;object-fit:contain}
+.pic.mid{height:380px;padding:28px;border-radius:40px}
+.pic.mid.bare{padding:0}
+.phone.short{left:140px;width:800px;top:900px;height:500px}
+.phone.short h4{margin-bottom:18px}
+.phone.short .opt{font-size:30px;padding:12px 22px;margin-bottom:12px}
 .shot{position:absolute;left:40px;width:1000px;height:620px;box-sizing:border-box;padding:14px;background:#fff;border-radius:36px;box-shadow:0 50px 90px rgba(0,0,0,.4)}
 .shot>div{position:relative;width:100%;height:100%;overflow:hidden;border-radius:24px}
 .shot img{width:100%;height:100%;object-fit:contain}
@@ -122,6 +127,9 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .wpic img{width:100%;height:100%;object-fit:contain}
 .wpic.low{width:540px;height:300px;padding:28px}
 .wpic.low.bare{padding:0}
+.wpic.side{width:100%;max-width:620px;height:340px;padding:28px;margin-top:36px}
+.wpic.mid{width:520px;height:230px;padding:20px}
+.wpic.side.bare,.wpic.mid.bare{padding:0}
 .wtall img{display:block;max-width:760px;max-height:720px;border-radius:28px;box-shadow:0 40px 80px rgba(0,0,0,.4)}
 .wlist{width:100%;display:flex;flex-direction:column;gap:24px}
 .wrow{display:flex;align-items:center;gap:30px;padding:26px 32px;font-weight:700;font-size:44px;line-height:1.3;border-radius:24px;overflow-wrap:anywhere}
@@ -354,6 +362,13 @@ function shot(box, s, at, len) {
   rise(c, at+.25);
   zoomTo(img, c.firstChild, s, at, len);
 }
+// a scene that already has text of its own can carry a picture too: headline, then the picture, then the text
+function headline(box, s, at, top) {
+  if (!s.pic) { title(box, s.title, at, top); return false; }
+  title(box, s.title, at, 230, null, 'title', 2);
+  const c = el(box, s.bare ? 'pic mid bare' : 'pic mid', `<img src="${esc(s.pic)}" alt="">`, 'top:480px');
+  rise(c, at+.3); return true;
+}
 const V = {
   hook(box, s, at, len) { title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); s.pic ? picture(box, s.pic, at, len, 850, s.bare) : tile(box, s.icon, at, len, 900); },
   point(box, s, at, len) {
@@ -368,39 +383,39 @@ const V = {
     float(w, at+1.6, len-1.7, 16);
   },
   list(box, s, at, len) {
-    title(box, s.title, at, 260);
-    const list = el(box, 'list'), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
+    const pic = headline(box, s, at, 260), room = pic ? 480 : 690;
+    const list = el(box, 'list', '', pic ? 'top:900px;height:480px;gap:18px' : ''), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
     rows.forEach((x,i) => { const r = el(list, 'row glass', `<div class="badge"><svg viewBox="-30 -30 60 60"><path d="M-17 1L-5 13L18 -13" fill="none" style="stroke:var(--tick)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60"/></svg></div><div>${esc(x)}</div>`);
       rise(r, at+.55+i*step, {x:220, y:0, scale:.94}); tl.fromTo(r.querySelector('path'), {strokeDashoffset:60}, {strokeDashoffset:0, duration:.4}, at+.85+i*step); });
-    fitText([...list.children], stacked(list), 690, 34);
+    fitText([...list.children], stacked(list), room, pic ? 28 : 34);
   },
   compare(box, s, at) {
-    title(box, s.title, at, 260);
-    const c = el(box, 'cmp');
+    const pic = headline(box, s, at, 260), room = pic ? 480 : 690;
+    const c = el(box, 'cmp', '', pic ? 'top:900px;height:480px;gap:24px' : '');
     rise(el(c, 'card glass bad', `<i>✕</i><div>${esc(s.items[0])}</div>`), at+.45, {x:-260, y:0});
     rise(el(c, 'card glass good', `<i>✓</i><div>${esc(s.items[1])}</div>`), at+Math.max(1.2, s.voice*.45), {x:260, y:0});
-    fitText([...c.children], stacked(c), 690, 34);
+    fitText([...c.children], stacked(c), room, pic ? 28 : 34);
   },
   stat(box, s, at, len) {
     if (STYLE !== 'minimal') tl.fromTo(el(box, 'rays'), {rotation:0, autoAlpha:0}, {rotation:40, autoAlpha:1, duration:len, ease:'none'}, at);
-    title(box, s.title, at, 280);
-    const n = [...String(s.big)].length, e = el(box, 'stat', esc(s.big), `font-size:${n<=4?340:260}px;white-space:nowrap`);
+    const pic = headline(box, s, at, 280);
+    const n = [...String(s.big)].length, e = el(box, 'stat', esc(s.big), `font-size:${pic ? (n<=4?230:190) : (n<=4?340:260)}px;white-space:nowrap` + (pic ? ';top:910px' : ''));
     squeeze(e, 80);
     enter(e, {scale:2.2, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.55, ease:'expo.in'}, at+.3);
     if (STYLE !== 'minimal') tl.fromTo(e, {scale:1}, {scale:1.07, duration:.18, yoyo:true, repeat:1, immediateRender:false}, at+.87);
-    if (s.items[0]) rise(el(box, 'label', esc(s.items[0])), at+1);
+    if (s.items[0]) rise(el(box, 'label', esc(s.items[0]), pic ? 'top:1220px;font-size:52px' : ''), at+1);
   },
   steps(box, s, at) {
-    title(box, s.title, at, 230);
-    const p = el(box, 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`), sc = p.firstChild, tap = Math.min(Math.max(s.tap|0,0), s.items.length-1);
+    const pic = headline(box, s, at, 230);
+    const p = el(box, pic ? 'phone short' : 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`), sc = p.firstChild, tap = Math.min(Math.max(s.tap|0,0), s.items.length-1);
     rise(p, at+.25, {y:300});
     const rows = s.items.slice(0,5).map((x,i) => { const o = el(sc, 'opt', `<u></u><span>${esc(x)}</span>`); rise(o, at+.6+i*.14, {x:80, y:0, scale:1}); return o; });
     const hit = at + Math.max(1.6, s.voice*.55);
     if (rows[tap]) { tl.to(rows[tap], {backgroundColor:'#1fb866', color:'#ffffff', scale:1.05, duration:.3, ease:'back.out(2)'}, hit); tl.to(rows[tap].querySelector('u'), {backgroundColor:'#ffffff', duration:.2}, hit); }
   },
   message(box, s, at) {
-    title(box, s.title, at, 230);
-    const p = el(box, 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`);
+    const pic = headline(box, s, at, 230);
+    const p = el(box, pic ? 'phone short' : 'phone', `<div class="screen"><h4>${esc(s.big)}</h4></div>`);
     rise(p, at+.25, {y:300});
     enter(el(p.firstChild, 'bubble', esc(s.items[0])), {scale:0}, {scale:1, duration:.6, ease:'back.out(1.6)'}, at+.9);
   },
@@ -411,11 +426,10 @@ const V = {
     title(box, s.title, at, 230);
   },
   cta(box, s, at, len) {
-    title(box, s.title, at, 270);
+    headline(box, s, at, 270);   // a picture chosen for the closing replaces the logo
     const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
-    if (s.pic) picture(box, s.pic, at, len, 600, s.bare);   // a picture chosen for the closing replaces the logo
-    else if (named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
-    else tile(box, s.icon, at, len, 680);
+    if (!s.pic && named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
+    else if (!s.pic) tile(box, s.icon, at, len, 680);
     const y = 1170;
     if (s.big) {
       const c = el(box, 'cta', `<b>${esc(s.big)}</b>`, `top:${y}px`), b = c.firstChild, press = at + Math.min(len-.9, 2.1);
