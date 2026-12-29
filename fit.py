@@ -1,7 +1,7 @@
 """Make every scene drawable: fill a layout's missing lines from the scene's own words, or switch layout."""
 import re
 
-NAMES = {"list": "Checklist", "compare": "Wrong vs right", "stat": "Big number", "steps": "Phone screen", "message": "Chat message", "photo": "Photo"}
+NAMES = {"list": "Checklist", "compare": "Wrong vs right", "stat": "Big number", "steps": "Phone screen", "message": "Chat message", "photo": "Screenshot or photo"}
 SPLIT = r"[.!?।]+(?=\s|$)|[,;:](?=\s)|\s[–—-]\s"
 FIGURE = r"(?:₹|\$)\s?\d+(?:,\d+)*(?:\.\d+)?|\d+(?:,\d+)*(?:\.\d+)?\s?%|\d{2,}(?:,\d+)*"
 

@@ -109,10 +109,25 @@ def size(path):
     except (OSError, ValueError, subprocess.SubprocessError): return None
 
 
+ALPHA = ("rgba", "bgra", "argb", "abgr", "ya", "pal", "yuva", "gbrap")
+
+
+def cutout(path):
+    """True for a picture with a see-through background, such as a logo. It is shown as it is, with nothing behind it.
+    Screenshots that carry an alpha channel but are solid don't count."""
+    s = size(path)
+    if not s or not s[2].startswith(ALPHA): return False
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", "format=rgba,alphaextract,scale=128:128:flags=neighbor",
+                            "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError): return False
+    return sum(v < 200 for v in r.stdout) > len(r.stdout) * .03
+
+
 def card(path):
     """Wide or see-through pictures are shown whole on a card; tall photos fill the screen."""
     s = size(path)
-    return bool(s) and (s[0] > s[1] * 1.05 or s[2].startswith(("rgba", "ya", "pal", "yuva", "gbrap")))
+    return bool(s) and (s[0] > s[1] * 1.05 or s[2].startswith(ALPHA))
 
 
 def small(path, edge=1100):

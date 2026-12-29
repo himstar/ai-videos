@@ -1,5 +1,5 @@
 // Widescreen (16:9) layouts for YouTube: text beside the visual, screenshots in a browser window, calm movement.
-// Loaded by template.html, which supplies el, esc, icon, enter, zoomTo and the timeline.
+// Loaded by template.html, which supplies el, esc, icon, enter, zoomTo, squeeze and the timeline.
 function wideLayouts(title) {
   const lift = (e, at, from = {}) => enter(e, {autoAlpha:0, y:50, ...from}, {autoAlpha:1, x:0, y:0, duration:.6, ease:'power3.out'}, at);
   const size = (s, short, long) => [...String(s.title)].length <= 28 ? short : long;
@@ -12,13 +12,13 @@ function wideLayouts(title) {
     return el(w, 'vis');
   }
   const badge = (vis, name, at) => enter(el(vis, 'disc', `<div>${icon(name, '#ffffff', mix(B,'#000000',.15))}</div>`), {autoAlpha:0, scale:.85}, {autoAlpha:1, scale:1, duration:.6, ease:'power3.out'}, at + .25);
-  const picture = (vis, src, at) => lift(el(vis, 'wpic', `<img src="${esc(src)}" alt="">`), at + .25);
+  const picture = (vis, src, at, bare) => lift(el(vis, bare ? 'wpic bare' : 'wpic', `<img src="${esc(src)}" alt="">`), at + .25);
   const browser = (parent, inner, style) => el(parent, 'bw', `<div class="bwbar"><u></u><u></u><u></u><em></em></div>${inner}`, style);
   const arrow = '<svg viewBox="0 0 20 26"><path d="M1 1v19l5-4 4 9 5-2-4-9h7z" fill="#fff" stroke="#101828" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
   // a screenshot in a window that takes its shape
   function screenshot(box, s, at, len) {
-    head(box, s, at, 56).classList.add('top');
+    squeeze(title(box, s.title, at, null, 56, 'wt top'));
     const win = browser(box, `<div class="view"><img src="${esc(s.photo)}" alt=""></div>`), img = win.querySelector('img'), view = img.parentNode;
     const shape = () => {
       const ratio = img.naturalWidth / img.naturalHeight || 16/9, h = Math.min(640, Math.round(1500 / ratio)), w = Math.round(h * ratio);
@@ -32,8 +32,8 @@ function wideLayouts(title) {
   }
 
   return {
-    hook(box, s, at) { const v = split(box, s, at, '', size(s, 108, 82)); s.pic ? picture(v, s.pic, at) : badge(v, s.icon, at); },
-    point(box, s, at) { const v = split(box, s, at, points++ % 2 ? 'flip' : ''); s.pic ? picture(v, s.pic, at) : badge(v, s.icon, at); },
+    hook(box, s, at) { const v = split(box, s, at, '', size(s, 108, 82)); s.pic ? picture(v, s.pic, at, s.bare) : badge(v, s.icon, at); },
+    point(box, s, at) { const v = split(box, s, at, points++ % 2 ? 'flip' : ''); s.pic ? picture(v, s.pic, at, s.bare) : badge(v, s.icon, at); },
     list(box, s, at) {
       const v = split(box, s, at), list = el(v, 'wlist'), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
       rows.forEach((x,i) => { const r = el(list, 'wrow glass', `<div class="badge"><svg viewBox="-30 -30 60 60"><path d="M-17 1L-5 13L18 -13" fill="none" style="stroke:var(--tick)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60"/></svg></div><div>${esc(x)}</div>`);
@@ -46,10 +46,10 @@ function wideLayouts(title) {
       lift(el(row, 'wcard glass good', `<i>✓</i><div>${esc(s.items[1])}</div>`), at+Math.max(1.2, s.voice*.45), {x:80, y:0});
     },
     stat(box, s, at) {
-      const w = el(box, 'wrap'), n = [...String(s.big)].length, e = el(el(w, 'vis'), 'wstat', esc(s.big), `font-size:${n<=4?300:220}px`), text = el(w, 'col');
+      const w = el(box, 'wrap'), n = [...String(s.big)].length, vis = el(w, 'vis'), e = el(vis, 'wstat', esc(s.big), `font-size:${n<=4?300:220}px`), text = el(w, 'col');
       head(text, s, at);
       if (s.items[0]) lift(el(text, 'wlabel', esc(s.items[0])), at+.9);
-      for (let z = parseInt(e.style.fontSize); z > 80 && e.scrollWidth > e.parentNode.clientWidth; z -= 6) e.style.fontSize = z + 'px';
+      e.style.maxWidth = '100%'; e.style.overflow = 'hidden'; squeeze(e, 80);
       enter(e, {scale:1.4, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.55, ease:'power3.out'}, at+.3);
     },
     steps(box, s, at) {
@@ -71,18 +71,19 @@ function wideLayouts(title) {
     },
     photo(box, s, at, len) {
       // a JPEG with no spot to zoom to is taken to be a real photograph, so it fills the screen
-      if (s.card && !s.focus && /\.jpe?g($|\?)/i.test(s.photo)) {
+      if (s.card && !s.bare && !s.focus && /\.jpe?g($|\?)/i.test(s.photo)) {
         box.parentNode.classList.add('onphoto');
         const img = document.createElement('img'); img.className = 'photo'; img.src = s.photo; box.append(img); el(box, 'shade');
         tl.fromTo(img, {scale:1.02}, {scale:STYLE === 'minimal' ? 1.06 : 1.12, duration:len, ease:'none'}, at);
         head(box, s, at, 72).classList.add('lower');
-      } else if (s.card) screenshot(box, s, at, len);
-      else { const v = split(box, s, at); lift(el(v, 'wtall', `<img src="${esc(s.photo)}" alt="">`), at+.25); }
+      } else if (s.card && !(s.bare && !s.focus)) screenshot(box, s, at, len);
+      else { const v = split(box, s, at); lift(el(v, s.bare ? 'wtall bare' : 'wtall', `<img src="${esc(s.photo)}" alt="">`), at+.25); }
     },
     cta(box, s, at, len) {
       const w = el(box, 'wrap stack');
       const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
-      if (named) lift(el(w, 'logo wlogo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.2);
+      if (s.pic) lift(el(w, s.bare ? 'wpic low bare' : 'wpic low', `<img src="${esc(s.pic)}" alt="">`), at+.2);   // replaces the logo
+      else if (named) lift(el(w, 'logo wlogo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.2);
       head(w, s, at, size(s, 96, 74));
       if (s.big) {
         const c = el(w, 'wcta', `<b>${esc(s.big)}</b>`), b = c.firstChild, press = at + Math.min(len-.9, 2.1);

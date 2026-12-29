@@ -2,15 +2,15 @@
 import hmac, json, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import auth, config, pages, pictures, video, writer
+import auth, config, gallery, pages, pictures, video, writer
 from fit import fit
 from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, usage
 
 PORT = 8765
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
 LOOKS = {"background": ("brand", "navy", "light", "sky", "photo"), "style": ("smooth", "energetic", "minimal"), "transition": ("slide", "zoom", "fade"),
-         "shape": ("reel", "wide"), "logo": ("auto", "clear", "card", "white")}  # first is the default
+         "shape": ("reel", "wide"), "logo": ("clear", "auto", "card", "white")}  # first is the default
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
 
@@ -20,16 +20,31 @@ def folder(pid):
     return DATA / pid
 
 
-PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
+PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
 
 
 def photos(d): return sorted((p for p in d.glob("photo-*.*")), key=lambda p: int(p.stem.split("-")[1]))
 
 
 def store(d, stem, data):
-    ext = pages.image_kind(data)
-    if not ext: raise UserError("Please use a JPG, PNG or WebP image.")
+    data, ext = gallery.normalise(data)
     (d / f"{stem}.{ext}").write_bytes(data); return f"{stem}.{ext}"
+
+
+def into_project(d, data):
+    """(file name, its number, whether it was new). The same picture is only copied into a video once."""
+    data, ext = gallery.normalise(data)
+    have = photos(d)
+    for n, f in enumerate(have, 1):
+        if f.stat().st_size == len(data) and f.read_bytes() == data: return f.name, n, False
+    return store(d, f"photo-{len(have) + 1}", data), len(have) + 1, True
+
+
+def add_picture(d, data):
+    """Keep a picture in the gallery and give it to this video."""
+    gallery.add(data)
+    name, n, _ = into_project(d, data)
+    return {"photo": name, "count": n, "card": pictures.card(d / name), "bare": pictures.cutout(d / name)}
 
 
 def brand():
@@ -53,33 +68,40 @@ def clean(p, d):
         if len(items) < NEEDS.get(t, 0): raise UserError(f"Scene {i} needs {NEEDS[t]} text line{'s' if NEEDS[t] > 1 else ''} for this layout.")
         big = str(s.get("big", "")).strip()[:40]
         if t == "stat" and not big: raise UserError(f"Scene {i} needs a number to show.")
-        photo, card, pic = "", False, ""
+        photo, card, pic, used = "", False, "", None
         n = int(s.get("pic") or 0)
-        if t in ("hook", "point") and 1 <= n <= len(names): pic = f"/files/{d.name}/{names[n - 1]}"
+        if t in ("hook", "point", "cta") and 1 <= n <= len(names): used = d / names[n - 1]; pic = f"/files/{d.name}/{used.name}"
+        x, y = (min(100, max(0, int(s.get(k) or 0))) for k in ("focus_x", "focus_y"))
+        focus = None
         if t == "photo":
             n = int(s.get("photo") or 0)
-            if not 1 <= n <= len(names): raise UserError(f"Scene {i} needs a photo. Add one or choose another layout.")
-            photo = f"/files/{d.name}/{names[n - 1]}"; card = pictures.card(d / names[n - 1])
-        x, y = (min(100, max(0, int(s.get(k) or 0))) for k in ("focus_x", "focus_y"))
-        focus = [x, y] if t == "photo" and card and (x or y) else None
+            if not 1 <= n <= len(names): raise UserError(f"Scene {i} needs a picture. Choose one or use another layout.")
+            used = d / names[n - 1]; photo = f"/files/{d.name}/{used.name}"
+            if x or y:   # the area to frame: centre, then size, all in percent of the picture
+                focus = [x, y, min(100, max(4, int(s.get("focus_w") or 26))), min(100, max(3, int(s.get("focus_h") or 10)))]
+            card = bool(focus) or pictures.card(used)
+        bare = bool(used) and not s.get("plate") and pictures.cutout(used)
+        mark = "oval" if s.get("mark") == "oval" else "box"
+        zoom = min(4.0, max(0.0, float(s.get("zoom") or 0)))
         if not video.END.search(say): say += "।" if p["lang"] == "hi" else "."
-        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus})
+        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom})
     if sum(len(s["say"]) for s in scenes) > letters: raise UserError(f"The voiceover is too long. Keep this video under about {'4 minutes' if wide else '90 seconds'}.")
     return {**brand(), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
             **{k: p.get(k) if p.get(k) in v else v[0] for k, v in LOOKS.items()}}
 
 
-def article_pictures(d, page, limit=8):
-    """Save the article's screenshots as photos. Icons, avatars and tracking dots are too small to keep."""
-    near = {}
+def article_pictures(d, page, link, limit=20):
+    """Save the article's pictures. Icons, avatars and tracking dots are too small to keep."""
+    near, stop = {}, time.time() + 60
     listed = page["pictures"] or ([{"url": page["image"], "near": ""}] if page["image"] else [])
     for p in listed:
-        if len(near) == limit: break
-        try: name = store(d, f"photo-{len(near) + 1}", pages.get(p["url"], 8_000_000)[0])
+        if len(near) == limit or time.time() > stop: break
+        try: name, _, new = into_project(d, pages.get(p["url"], 12_000_000, referer=link)[0])
         except UserError: continue   # one missing picture shouldn't stop the script
         s = pictures.size(d / name)
-        if s and (s[0] < 320 or s[1] < 180): (d / name).unlink()
-        else: near[name] = p["near"]
+        if s and (s[0] < 200 or s[1] < 80 or s[0] * s[1] < 40_000):
+            if new: (d / name).unlink()
+        else: near[name] = p["near"]; gallery.add((d / name).read_bytes())
     return near
 
 
@@ -93,7 +115,7 @@ def illustrate(d, scenes, limit=3):
             if not hit: continue
             if hit["url"] not in used:
                 if len(used) == limit: continue
-                store(d, f"photo-{len(photos(d)) + 1}", pictures.fetch(hit["url"])); used[hit["url"]] = len(photos(d))
+                used[hit["url"]] = add_picture(d, pictures.fetch(hit["url"]))["count"]
                 added.append({**hit, "scene": i})
             s["pic"] = used[hit["url"]]
         except UserError: break  # pictures are a bonus, never a reason to lose the script
@@ -130,37 +152,49 @@ def post(path, q, body):
     if path == "/api/backdrop":
         s = settings(); s["brand"]["backdrop"] = store(DATA, f"backdrop-{secrets.token_hex(3)}", body); save_settings(s); return state()
     if path == "/api/photo":
-        d = folder(q.get("id")); n = len(photos(d)) + 1
-        if n > 10: raise UserError("Up to 10 photos per video.")
-        name = store(d, f"photo-{n}", body)
-        return {"photo": name, "count": n, "card": pictures.card(d / name)}
+        return add_picture(folder(q.get("id")), body)
+    if path == "/api/library":
+        return {"file": gallery.add(body)}
     p = json.loads(body or b"{}")
     if path == "/api/write":
         d = folder(p.get("id")); text, title, cut = str(p.get("text") or "").strip(), "", False
         if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
-        uploaded, near = len(photos(d)), {}
-        if p.get("url"):
+        near, notes = {}, []
+        link = str(p.get("url") or "").strip()
+        if link:
             if not key("ANTHROPIC_API_KEY"): raise UserError("Claude isn't connected yet. Add your Claude API key, or start with a blank script.")
-            r = pages.read(str(p["url"]).strip()); text = r["text"]; title = r["title"]; cut = r["cut"]
-            if p.get("page_photo") and not uploaded: near = article_pictures(d, r)
+            try:
+                page = pages.read(link); title = page["title"]
+                if not text: text, cut = page["text"], page["cut"]   # pasted text wins; the link still gives its pictures
+                if p.get("page_photo"):
+                    near = article_pictures(d, page, link)
+                    notes.append(f"Took {len(near)} picture{'s' if len(near) != 1 else ''} from the link." if near else
+                                 "No pictures could be taken from that link. Add screenshots with Add picture on a scene.")
+            except UserError as e:
+                if not text: raise
+                notes.append(f"The link could not be read, so only your text was used. {e}")
         if len(text) < 40: raise UserError("Paste a link, or at least a few sentences of text.")
         cut = cut or len(text) > pages.LIMIT
         shape = "wide" if p.get("shape") == "wide" else "reel"
+        seen = photos(d)[:20]   # each picture Claude looks at adds to the cost
+        if len(photos(d)) > len(seen): notes.append(f"Claude looked at the first {len(seen)} pictures. Choose any of the others yourself.")
         out = writer.write(text[:pages.LIMIT], title, p["kind"], p["lang"], min(200 if shape == "wide" else 75, max(15, int(p.get("seconds") or 30))), shape, str(p.get("note") or "")[:500],
-                           [{"near": near.get(x.name, ""), "data": pictures.small(x)} for x in photos(d)])
+                           [{"near": near.get(x.name, ""), "data": pictures.small(x)} for x in seen])
         out["scenes"] = [fit(s, len(photos(d)), i)[0] for i, s in enumerate(out["scenes"], 1)]
         found = []
-        if p.get("find_picture") and not uploaded: found = illustrate(d, out["scenes"])
-        return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)], "found": found, "cut": cut}
+        if p.get("find_picture"): found = illustrate(d, out["scenes"])
+        return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)],
+                "bares": [x.name for x in photos(d) if pictures.cutout(x)], "found": found, "cut": cut, "notes": notes}
     if path == "/api/fit":
         return {"scene": fit(p["scene"], int(p.get("photos") or 0))[0]}
     if path == "/api/images":
         return {"results": pictures.search(p.get("q"))}
     if path == "/api/image":
-        d = folder(p.get("id")); n = len(photos(d)) + 1
-        if n > 10: raise UserError("Up to 10 photos per video.")
-        name = store(d, f"photo-{n}", pictures.fetch(p.get("url")))
-        return {"photo": name, "count": n, "card": pictures.card(d / name)}
+        return add_picture(folder(p.get("id")), pictures.fetch(p.get("url")))
+    if path == "/api/library/use":
+        return add_picture(folder(p.get("id")), gallery.path(p.get("file")).read_bytes())
+    if path == "/api/library/delete":
+        gallery.remove(p.get("file")); return {"pictures": gallery.entries()}
     if path == "/api/render":
         d = folder(p.get("id"))
         fitted = [fit(s, len(photos(d)), i) for i, s in enumerate(p.get("scenes") or [], 1)]
@@ -183,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 60   # a device that stops sending doesn't hold a connection open
     def log_message(self, *a): pass
     def end_headers(self):
-        for k, v in (("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "SAMEORIGIN"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
+        picture = re.match(r"/(library/|files/[0-9a-f]{12}/photo-)", self.path)   # these never change, so the editor needn't fetch them again
+        for k, v in (("Cache-Control", "private, max-age=3600" if picture else "no-store"), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "SAMEORIGIN"), ("Referrer-Policy", "same-origin")): self.send_header(k, v)
         super().end_headers()
     def reply(self, code, data, kind="application/json"):
         if not isinstance(data, bytes): data = json.dumps(data, ensure_ascii=False).encode()
@@ -237,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
             if posting: return self.reply(200, post(u.path, q, body))
             if u.path in PAGES: return self.file(ROOT / PAGES[u.path])
             if u.path == "/api/state": return self.reply(200, state())
+            if u.path == "/api/library": return self.reply(200, {"pictures": gallery.entries()})
+            if u.path.startswith("/library/"): return self.file(gallery.path(u.path[len("/library/"):]))
             if u.path == "/api/job": return self.reply(200, JOBS.get(q.get("id"), {"state": "none"}))
             m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/((?:logo|backdrop)-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)
             f = DATA / m[1] / m[2] if m else DATA / b[1] if b else None

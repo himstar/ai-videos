@@ -30,12 +30,17 @@ The app opens at http://127.0.0.1:8765.
 
 1. Set your name, logo, colours and monthly spending limit in **Brand & limits**.
 2. Paste a page link or text, pick Reel, Tutorial or Ad, the language and the length.
-A layout that is missing its text lines fills them from that scene's voiceover, or changes to the Icon layout. **Find a free picture** searches Wikimedia Commons for public domain and CC0 images; logos remain trademarks. When Claude writes a script, it also asks for pictures that match the scenes, whatever the subject, and up to three are added. Automatic picks are limited to logos and simple drawings, never photos. For a page link, the article's own pictures are used: Claude sees them, puts each screenshot on its step and picks a spot to zoom to, which you can move by clicking the picture. Pictures you upload are sent to Claude too, so leave out anything private. Use only pages and pictures you have the rights to.
+A layout that is missing its text lines fills them from that scene's voiceover, or changes to the Icon layout. **Find a free picture** searches Wikimedia Commons for public domain and CC0 images; logos remain trademarks. When Claude writes a script, it also asks for pictures that match the scenes, whatever the subject, and up to three are added. Automatic picks are limited to logos and simple drawings, never photos. For a page link, the article's own pictures are used (up to 20, also when you paste the text or add your own): Claude sees the first 20 pictures of a video, puts each screenshot on its step and frames the option to choose. Pictures you upload are sent to Claude too, so leave out anything private. Use only pages and pictures you have the rights to.
 3. Edit the script, pick the format, the logo style and a background (your brand colours, Cyberin Navy, Light or Sky, or your own photo added in Settings), an animation style and scene transition, tick that you have checked the facts, and click **Make video**.
 
 YouTube videos can be up to 3 minutes. Screenshots appear in a browser window, and a JPEG photo with no zoom spot fills the screen.
 
-To use your own pictures, add them as photos in the editor and choose the photo layout.
+### Pictures
+
+- **Gallery:** every picture that is uploaded, picked or taken from a link is kept, and can be used again in any video. There is no limit on how many you add (15 MB each; JPG, PNG, WebP or GIF).
+- **Each scene:** **Add picture** or **Change picture** opens the gallery. A layout with no room for a picture becomes a Photo scene.
+- **Highlight:** drag on a screenshot to draw a box round the option. Choose a rectangle or oval, make the box bigger or smaller, and set the zoom.
+- **See-through PNGs** are shown as they are, with nothing behind them. Tick **White card behind it** if a dark one is hard to see.
 
 ## Share with your staff
 
@@ -63,6 +68,8 @@ That prints a temporary `trycloudflare.com` address, meant for testing. For ever
 Everyone who has the token can use your API keys' credit and change the settings, including the spending limit. Also set a limit in the Claude Console.
 
 ## Video style
+
+Text uses Parkinsans, the font of cyberin.in (free under the SIL Open Font License, kept in `hf/fonts/`). It has no Devanagari letters, so Hindi uses the computer's Hindi font.
 
 The layouts and motion are in `hf/template.html` (reels) and `hf/wide.js` (YouTube), used by both the editor preview and the finished video. HyperFrames is licensed under Apache 2.0. The animation library, GSAP, is free for commercial use under its [standard licence](https://gsap.com/standard-license), which is not an open-source licence.
 

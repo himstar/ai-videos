@@ -23,9 +23,11 @@ class Redirect(urllib.request.HTTPRedirectHandler):
         check(newurl); return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def get(url, limit):
+def get(url, limit, referer=None):
     check(url)
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; ReelMaker/1.0)", "Accept-Language": "en,hi;q=0.8"})
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; ReelMaker/1.0)", "Accept-Language": "en,hi;q=0.8"}
+    if referer: headers["Referer"] = referer   # many sites only hand out a picture to someone viewing its page
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.build_opener(Redirect).open(req, timeout=20) as r:
             data = r.read(limit + 1)
@@ -33,6 +35,16 @@ def get(url, limit):
             return data, r.headers, r.url
     except urllib.error.HTTPError as e: raise UserError(f"The website refused to open that page (error {e.code}). Paste the text instead.")
     except (urllib.error.URLError, TimeoutError, OSError): raise UserError("The website didn't respond. Try again, or paste the text instead.")
+
+
+def picture_src(a):
+    """The real address of a picture. Many pages load them late, so "src" is often only a placeholder."""
+    sets = a.get("data-srcset") or a.get("data-lazy-srcset") or a.get("srcset") or ""
+    width = lambda p: float(p[1][:-1]) if len(p) > 1 and re.fullmatch(r"\d+(\.\d+)?[wx]", p[1]) else 0
+    widest = max((p.split() for p in re.split(r",\s+|,(?=https?:|/)", sets) if p.strip()), key=width, default=[""])[0]
+    for s in (a.get("data-src"), a.get("data-lazy-src"), a.get("data-original"), a.get("data-lazy"), widest, a.get("src")):
+        if s and not s.startswith("data:"): return s
+    return ""
 
 
 class Reader(HTMLParser):
@@ -45,9 +57,9 @@ class Reader(HTMLParser):
         if tag == "meta": self.meta[(a.get("property") or a.get("name") or "").lower()] = a.get("content") or ""
         elif tag == "title": self.in_title = True
         elif tag == "base": self.base = self.base or a.get("href") or ""
-        elif tag == "img" and not self.skip:
-            src = a.get("data-src") or a.get("data-lazy-src") or a.get("src") or ""
-            if src and not src.startswith("data:"):
+        elif tag == "img" and not [t for t in self.skip if t not in ("button", "form", "noscript")]:   # these often wrap article pictures
+            src = picture_src(a)
+            if src:
                 before = " ".join("".join(self.all[-12:]).split())[-160:]   # the words just above it say what it shows
                 self.pics.append({"src": src, "near": " | ".join(x for x in ((a.get("alt") or "").strip()[:80], before) if x), "main": bool(self.main)})
         elif tag in SKIP: self.skip.append(tag)
@@ -114,9 +126,10 @@ def read(url):
     pics = [p for p in r.pics if p["main"]] or r.pics
     main, everything = tidy(r.body), tidy(r.all)
     text = main if len(main) > 400 else everything
-    if len(text) < 400:
+    if len(text) < 400 or not pics:
         inner = Reader(); inner.feed(embedded(html, (r.meta.get("og:title") or r.title).strip())); inner.close()
-        if len(tidy(inner.all)) > len(text): text, pics = tidy(inner.all), inner.pics
+        if len(text) < 400 and len(tidy(inner.all)) > len(text): text, pics = tidy(inner.all), inner.pics
+        elif not pics: pics = inner.pics
     if len(text) < 150: raise UserError("Very little text could be read from that page (it may load its content with scripts). Paste the text instead.")
     image = r.meta.get("og:image") or r.meta.get("twitter:image") or ""
     return {"title": (r.meta.get("og:title") or r.title).strip(), "text": text[:LIMIT], "cut": len(text) > LIMIT,
@@ -127,7 +140,7 @@ def pictures_on(pics, base):
     """Full addresses of the article's own pictures, in reading order, without repeats."""
     out = {}
     for p in pics: out.setdefault(urllib.parse.urljoin(base, p["src"]), p["near"])
-    return [{"url": u, "near": near} for u, near in out.items() if u.startswith(("https://", "http://"))][:16]
+    return [{"url": u, "near": near} for u, near in out.items() if u.startswith(("https://", "http://"))][:40]
 
 
 def image_kind(b):

@@ -73,11 +73,19 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
 #picGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 #picGrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;height:auto;white-space:normal}
 #picGrid img{width:100%;height:80px;object-fit:contain;background:#fff;border-radius:6px}
-.spotbox{grid-column:1/-1}.spotbox>div:first-child{position:relative;width:fit-content;max-width:100%}
-.spotbox img{display:block;max-width:100%;max-height:220px;border:1px solid var(--line);border-radius:8px;cursor:crosshair}
-.spotbox i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid #ffb020;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none}
+.draw{position:relative;width:fit-content;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:8px}
+.draw img{display:block;max-width:100%;max-height:340px;cursor:crosshair;touch-action:none;user-select:none}
+.draw i{position:absolute;border:3px solid #ffb020;border-radius:4px;box-shadow:0 0 0 1px #000,0 0 0 2000px rgba(0,0,0,.28);pointer-events:none}.draw i.oval{border-radius:50%}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.tools select{width:auto;min-height:28px;padding:3px 8px;font-size:12px}
+.picrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.checker,.picrow img,.thumb img{background:repeating-conic-gradient(#d9d9d9 0 25%,#fff 0 50%) 0 0/16px 16px}
+.picrow img{width:64px;height:48px;object-fit:contain;border:1px solid var(--line);border-radius:6px}
+#gal{width:min(760px,94vw);max-height:86vh}
+#galGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.thumb{display:flex;flex-direction:column;gap:4px}.thumb .pick{height:auto;padding:4px}.thumb .pick:disabled{opacity:1;cursor:default}
+.thumb img{display:block;width:100%;height:100px;object-fit:contain;border-radius:4px}
 </style></head><body>
-<header><div class="mark"><i aria-hidden="true"></i>Reel Maker</div><div class="usage"><span id="spent"></span><div class="meter"><i id="meter"></i></div></div><button id="openSet">Settings</button><form id="out" method="post" action="/logout" hidden><button>Sign out</button></form></header>
+<header><div class="mark"><i aria-hidden="true"></i>Reel Maker</div><div class="usage"><span id="spent"></span><div class="meter"><i id="meter"></i></div></div><button id="openGal">Gallery</button><button id="openSet">Settings</button><form id="out" method="post" action="/logout" hidden><button>Sign out</button></form></header>
 <main>
 <div id="alert" class="note bad" role="alert" hidden></div>
 
@@ -91,9 +99,9 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
       <label class="f">Paste the text<textarea id="text" rows="6" placeholder="Paste your article, offer or steps"></textarea></label>
       <details><summary>Photos and extra instructions</summary><div class="stack">
         <label class="f">Anything Claude should know?<input id="note" maxlength="500" placeholder="Focus on the monsoon offer"></label>
-        <label class="f">Your photos, up to 10<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-        <label><input type="checkbox" id="pagePhoto" checked>If I add none, use the pictures in the article</label>
-        <label><input type="checkbox" id="findPic" checked>If I add none, find free pictures that match</label>
+        <label class="f">Your pictures, as many as you like<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+        <label><input type="checkbox" id="pagePhoto" checked>Use the pictures from the page link</label>
+        <label><input type="checkbox" id="findPic" checked>Find free pictures for scenes that need one</label>
       </div></details>
     </div>
     <div class="panel stack">
@@ -124,7 +132,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
       <p class="soft small" style="text-align:center" id="len"></p>
       <div class="two">
         <label class="f">Format<select id="shape"><option value="reel">Reel 9:16</option><option value="wide">YouTube 16:9</option></select></label>
-        <label class="f">Logo<select id="logo"><option value="auto">Automatic</option><option value="clear">No background</option><option value="card">White background</option><option value="white">All white, no background</option></select></label>
+        <label class="f">Logo<select id="logo"><option value="clear">As uploaded, no background</option><option value="auto">White behind it if hard to see</option><option value="card">White background</option><option value="white">All white, no background</option></select></label>
       </div>
       <label class="f">Background<select id="background"><option value="brand">Dark, your brand colours</option><option value="navy">Cyberin Navy</option><option value="light">Cyberin Light</option><option value="sky">Cyberin Sky</option><option value="photo">Your own photo</option></select></label>
       <div class="two">
@@ -141,6 +149,13 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
   </div>
 </section>
 
+<dialog id="gal" aria-labelledby="galTitle"><div class="stack">
+  <div class="row"><h2 id="galTitle" style="margin:0;margin-right:auto">Gallery</h2><button type="button" id="galClose">Close</button></div>
+  <label class="f">Add pictures, as many as you like (15 MB each)<input id="galFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+  <p class="small soft" id="galMsg" role="status"></p>
+  <div id="galGrid"></div>
+</div></dialog>
+
 <dialog id="set"><form method="dialog" id="setForm" class="stack"><h2 style="margin:0">Settings</h2>
   <label class="f">Business name<input id="bName" maxlength="60" required></label>
   <label class="f">Website or handle, shown at the end<input id="bSite" maxlength="60"></label>
@@ -154,7 +169,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
 </main>
 <script>
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
-const TYPES={hook:'Opening',point:'Icon',list:'Checklist',compare:'Wrong vs right',stat:'Big number',steps:'Phone screen',message:'Chat message',photo:'Photo',cta:'Closing'};
+const TYPES={hook:'Opening',point:'Icon',list:'Checklist',compare:'Wrong vs right',stat:'Big number',steps:'Phone screen',message:'Chat message',photo:'Screenshot or photo',cta:'Closing'};
 const FIELDS={list:{items:'Lines, one per row (2 to 4)'},compare:{items:'Wrong way, then right way (one per row)'},stat:{big:'Number',items:'Label under the number'},steps:{big:'Screen heading',items:'Menu items, one per row',tap:1},message:{big:'Sender',items:'Message'},cta:{big:'Button text'}};
 const MODEL={'claude-opus-5-6':'Claude Opus 5.6: best writing, highest cost','claude-sonnet-5-6':'Claude Sonnet 5.6: about half the cost','claude-haiku-5-5':'Claude Haiku 5.5: lowest cost'};
 let S,P=null,sel=0,busy=false,timer;
@@ -178,21 +193,23 @@ function fitFrame(){const wide=$('shape').value==='wide',box=document.querySelec
   const shown=box.clientWidth||(wide?480:270);box.style.height=Math.round(shown*h/w)+'px';
   f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${shown/w})`}
 addEventListener('resize',fitFrame);
-async function begin(){const{id}=await api('/api/project',{});const names=[],cards=[];for(const f of[...$('files').files].slice(0,10)){const r=await api('/api/photo?id='+id,f,true);names.push(r.photo);if(r.card)cards.push(r.photo)}return{id,photos:names,cards}}
+async function begin(){const{id}=await api('/api/project',{});const p={id,photos:[],cards:[],bares:[]};for(const f of $('files').files)keep(p,await api('/api/photo?id='+id,f,true));return p}
+// note a picture the server has added to this video
+function keep(p,a){p.photos[a.count-1]=a.photo;if(a.card&&!p.cards.includes(a.photo))p.cards.push(a.photo);if(a.bare&&!p.bares.includes(a.photo))p.bares.push(a.photo)}
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;calm();
   if(!$('url').value.trim()&&!$('text').value.trim())return fail(Error('Paste a link or some text first.'));
   busy=true;$('write').disabled=true;const b=Date.now(),tick=setInterval(()=>$('writing').textContent=`Claude is reading and writing… ${Math.round((Date.now()-b)/1000)} sec`,500);
   try{const p=await begin(),k=pick('kind'),l=pick('lang'),f=pick('shape');
-    const r=await api('/api/write',{id:p.id,url:$('text').value.trim()?'':$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked});
+    const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked});
     open_({...r,id:p.id,kind:k,lang:l,shape:f});refresh()}
   catch(x){fail(x)}finally{clearInterval(tick);$('writing').textContent='';busy=false;$('write').disabled=!S.claude}};
 $('blank').onclick=async()=>{calm();try{const p=await begin(),hi=pick('lang')==='hi',s=(type,title,say,icon,big='')=>({type,title,say,icon,big,items:[],tap:0,photo:0});
   open_({...p,kind:pick('kind'),lang:pick('lang'),shape:pick('shape'),name:'New video',caption:'',hashtags:[],check:[],scenes:hi?[s('hook','आपका शीर्षक','यहां अपनी पहली पंक्ति लिखें।','bulb'),s('point','पहली बात','यहां पहली बात लिखें।','star'),s('cta','आगे क्या करें','हमें फॉलो कीजिए।','heart','फॉलो करें')]:[s('hook','Your headline','Write your opening line here.','bulb'),s('point','First point','Write your first point here.','star'),s('cta','What to do next','Follow us for more.','heart','Follow us')]})}catch(x){fail(x)}};
 
 function info(lines){$('info').replaceChildren(...lines.map(t=>el('div',{textContent:t})));$('info').hidden=!lines.length}
-function open_(p){P=p;sel=0;P.cards=P.cards||[];$('picQ').value=p.scenes.find(s=>s.picture)?.picture||'';$('picGrid').replaceChildren();$('picMsg').textContent='';
-  info((p.found||[]).map(f=>`Added "${f.title}" from Wikimedia Commons (${f.licence}) to scene ${f.scene}.${f.trademark?' It is a trademark, so use it only to talk about that product.':''}`));$('start').hidden=true;$('editor').hidden=false;$('name').textContent=p.name;$('cut').hidden=!p.cut;$('ok').checked=false;$('make').disabled=true;$('done').hidden=$('prog').hidden=true;
-  $('vid').hidden=true;$('prev').hidden=false;$('background').value=saved('bg')||'brand';if($('background').value==='photo'&&!S.look.brand.backdrop)$('background').value='brand';$('logo').value=saved('logo')||'auto';
+function open_(p){P=p;sel=0;P.cards=P.cards||[];P.bares=P.bares||[];$('picQ').value=p.scenes.find(s=>s.picture)?.picture||'';$('picGrid').replaceChildren();$('picMsg').textContent='';
+  info([...(p.notes||[]),...(p.found||[]).map(f=>`Added "${f.title}" from Wikimedia Commons (${f.licence}) to scene ${f.scene}.${f.trademark?' It is a trademark, so use it only to talk about that product.':''}`)]);$('start').hidden=true;$('editor').hidden=false;$('name').textContent=p.name;$('cut').hidden=!p.cut;$('ok').checked=false;$('make').disabled=true;$('done').hidden=$('prog').hidden=true;
+  $('vid').hidden=true;$('prev').hidden=false;$('background').value=saved('bg')||'brand';if($('background').value==='photo'&&!S.look.brand.backdrop)$('background').value='brand';$('logo').value=saved('logo')||'clear';
   $('shape').value=p.shape||'reel';$('style').value='smooth';$('transition').value=p.shape==='wide'?'fade':'slide';fitFrame();$('voice').replaceChildren(...S.voices.filter(v=>v.lang===p.lang).map(v=>el('option',{value:v.id,textContent:v.label})));
   $('voice').value={en:{tutorial:'en-in-commercial-10'},hi:{ad:'Sulafat'}}[p.lang][p.kind]||{en:'en-in-commercial-7',hi:'Kore'}[p.lang];
   $('checks').hidden=!p.check.length;$('checkList').replaceChildren(...p.check.map(c=>el('li',{textContent:c})));
@@ -205,45 +222,94 @@ function draw(){
   $('scenes').replaceChildren(...P.scenes.map((s,i)=>{
     const F=FIELDS[s.type]||{},on=(k,f=x=>x)=>e=>{s[k]=f(e.target.value);changed(i)};
     const card=el('div',{className:'scene'+(i===sel?' on':'')});
-    const type=el('select',{ariaLabel:'Layout',onchange:async e=>{s.type=e.target.value;if(s.type==='photo'&&!s.photo)s.photo=1;draw();changed(i);await fill(s,i)}},...Object.entries(TYPES).filter(([k])=>k!=='photo'||P.photos.length).map(([k,v])=>el('option',{value:k,textContent:v,selected:k===s.type})));
+    const type=el('select',{ariaLabel:'Layout',onchange:async e=>{const had=picNo(s);s.type=e.target.value;if(s.type==='photo')s.photo=had||s.photo||1;else if(had&&SLOT.includes(s.type))s.pic=had;draw();changed(i);await fill(s,i)}},...Object.entries(TYPES).filter(([k])=>k!=='photo'||P.photos.length).map(([k,v])=>el('option',{value:k,textContent:v,selected:k===s.type})));
     const mv=(d,t,l)=>el('button',{className:'x',textContent:t,ariaLabel:l,title:l,disabled:i+d<0||i+d>=P.scenes.length,onclick:()=>{const[x]=P.scenes.splice(i,1);P.scenes.splice(i+d,0,x);sel=i+d;draw();changed(sel)}});
     card.append(el('div',{className:'top'},el('b',{textContent:`Scene ${i+1}`}),type,mv(-1,'↑','Move up'),mv(1,'↓','Move down'),el('button',{className:'x',textContent:'Remove',disabled:P.scenes.length<3,onclick:()=>{P.scenes.splice(i,1);sel=Math.min(sel,P.scenes.length-1);draw();changed(sel)}})),
       field('Voiceover',el('textarea',{value:s.say,rows:2,maxLength:400,oninput:on('say')})),field('Headline on screen',el('input',{value:s.title,maxLength:70,oninput:on('title')})));
     const extra=el('div',{className:'two'});
     if(['hook','point','message'].includes(s.type))extra.append(field('Icon',el('select',{onchange:on('icon')},...S.icons.map(x=>el('option',{value:x,textContent:x[0].toUpperCase()+x.slice(1),selected:x===s.icon})))));
-    if(['hook','point'].includes(s.type)&&P.photos.length)extra.append(field('Picture instead of icon',el('select',{onchange:on('pic',Number)},el('option',{value:0,textContent:'None',selected:!s.pic}),...P.photos.map((x,n)=>el('option',{value:n+1,textContent:'Photo '+(n+1),selected:n+1===s.pic})))));
     if(F.big)extra.append(field(F.big,el('input',{value:s.big,maxLength:40,oninput:on('big')})));
     if(F.items)extra.append(field(F.items,el('textarea',{value:s.items.join('\n'),rows:Math.max(2,s.items.length),oninput:on('items',v=>v.split('\n').map(x=>x.trim()).filter(Boolean))})));
     if(F.tap)extra.append(field('Item to press (number)',el('input',{type:'number',min:1,max:5,value:s.tap+1,oninput:on('tap',v=>Math.max(0,v-1))})));
-    if(s.type==='photo'&&P.cards.includes(P.photos[s.photo-1]))extra.append(spotPicker(s,i));
-    if(s.type==='photo')extra.append(field('Photo',el('select',{onchange:e=>{s.photo=Number(e.target.value);s.focus_x=s.focus_y=0;draw();changed(i)}},...P.photos.map((x,n)=>el('option',{value:n+1,textContent:'Photo '+(n+1),selected:n+1===s.photo})))));
     if(extra.children.length)card.append(extra);
+    card.append(pictureRow(s,i));
+    if(s.type==='photo'&&url(s.photo))card.append(spotPicker(s,i));
     card.addEventListener('focusin',()=>{if(sel!==i){sel=i;[...$('scenes').children].forEach((c,n)=>c.classList.toggle('on',n===i));preview()}});return card}));preview()}
 // after a layout change, fill what it needs from the scene's own words; the layout stays as chosen
 async function fill(s,i){try{const{scene}=await api('/api/fit',{scene:s,photos:P.photos.length});
   if(scene.type===s.type&&P.scenes[i]===s){Object.assign(s,{items:scene.items||s.items,big:scene.big??s.big,photo:scene.photo??s.photo});draw()}}catch(x){fail(x)}}
-// shows where the video will zoom; click the picture to move the spot
+// every scene can take a picture; layouts without room for one become a Photo scene
+const SLOT=['hook','point','cta'];
+const picNo=s=>s.type==='photo'?s.photo:SLOT.includes(s.type)?s.pic:0;
+const button=(textContent,onclick,className='x')=>el('button',{type:'button',className,textContent,onclick});
+function pictureRow(s,i){const n=picNo(s),row=el('div',{className:'picrow'});
+  if(url(n))row.append(el('img',{src:url(n),alt:'Picture on this scene'}));
+  row.append(button(url(n)?'Change picture':'Add picture',()=>openGallery(i)));
+  if(url(n)){row.append(button('Remove picture',()=>{if(s.type==='photo'){s.type='point';s.photo=0}else s.pic=0;draw();changed(i)}));
+    if(P.bares.includes(P.photos[n-1]))row.append(el('label',{className:'small'},el('input',{type:'checkbox',checked:!!s.plate,onchange:e=>{s.plate=e.target.checked;changed(i)}}),'White card behind it'))}
+  return row}
+function applyPicture(i,a){keep(P,a);const s=P.scenes[i];let note='';
+  // on an Icon scene, only a see-through picture stays beside the headline; a screenshot needs the layout that can highlight
+  if(s.type==='hook'||s.type==='cta'||(s.type==='point'&&a.bare))s.pic=a.count;
+  else{if(s.type!=='photo'){if(s.type!=='point')note=`Scene ${i+1} now uses the Screenshot or photo layout, so your picture can show. Change the layout back if you prefer the old one.`;s.type='photo';s.pic=0}
+    s.photo=a.count;s.focus_x=s.focus_y=s.focus_w=s.focus_h=0}
+  draw();changed(i);return note}
+// drag on the picture to frame the option being talked about; the video zooms to it
 function spotPicker(s,i){
-  const set=(x,y)=>{s.focus_x=x;s.focus_y=y;sel=i;draw();changed(i)};
-  const img=el('img',{src:`/files/${P.id}/${P.photos[s.photo-1]}`,alt:'Click to choose where to zoom',onclick:e=>{const b=img.getBoundingClientRect();
-    set(Math.round((e.clientX-b.left)/b.width*100),Math.round((e.clientY-b.top)/b.height*100))}});
-  const on=s.focus_x||s.focus_y,box=el('div',{className:'spotbox'},el('div',{},img,...(on?[el('i',{style:`left:${s.focus_x}%;top:${s.focus_y}%`})]:[])),
-    el('div',{className:'small soft'},on?'The video zooms to the circle. ':'Click the picture to zoom in on a spot. ',...(on?[el('button',{type:'button',className:'x',textContent:'No zoom',onclick:()=>set(0,0)})]:[])));
-  return box}
+  const img=el('img',{src:url(s.photo),alt:'Drag to draw a box around the option to highlight',draggable:false}),mark=el('i'),tools=el('div',{className:'tools'});
+  const has=()=>!!(s.focus_x||s.focus_y),limit=(v,a,b)=>Math.min(b,Math.max(a,Math.round(v)));
+  const paint=()=>{const w=s.focus_w||26,h=s.focus_h||10;mark.hidden=!has();mark.className=s.mark==='oval'?'oval':'';
+    mark.style.cssText=`left:${s.focus_x-w/2}%;top:${s.focus_y-h/2}%;width:${w}%;height:${h}%`};
+  const done=()=>{paint();controls();changed(i);[...$('scenes').children].forEach((c,n)=>c.classList.toggle('on',n===i))};
+  const size=k=>{s.focus_w=limit((s.focus_w||26)*k,4,100);s.focus_h=limit((s.focus_h||10)*k,3,100);done()};
+  const controls=()=>tools.replaceChildren(...(has()?[
+    el('select',{ariaLabel:'Highlight shape',onchange:e=>{s.mark=e.target.value;done()}},...[['box','Rectangle'],['oval','Circle / oval']].map(([v,t])=>el('option',{value:v,textContent:t,selected:(s.mark||'box')===v}))),
+    button('Box smaller',()=>size(1/1.2)),button('Box bigger',()=>size(1.2)),
+    el('select',{ariaLabel:'Zoom',onchange:e=>{s.zoom=Number(e.target.value);done()}},...[[0,'Zoom: automatic'],[1,'No zoom, box only'],[1.5,'Zoom 1.5×'],[2,'Zoom 2×'],[2.5,'Zoom 2.5×'],[3,'Zoom 3×'],[4,'Zoom 4×']].map(([v,t])=>el('option',{value:v,textContent:t,selected:(s.zoom||0)===v}))),
+    button('Remove highlight',()=>{s.focus_x=s.focus_y=s.focus_w=s.focus_h=0;done()})
+  ]:[el('span',{className:'small soft',textContent:'Drag on the picture to draw a box around the option to highlight.'})]));
+  let from=null;
+  const at=e=>{const b=img.getBoundingClientRect();return[limit((e.clientX-b.left)/b.width*100,0,100),limit((e.clientY-b.top)/b.height*100,0,100)]};
+  const moved=(x,y)=>Math.abs(x-from[0])>2||Math.abs(y-from[1])>2;
+  const stretch=(x,y)=>{s.focus_w=limit(Math.abs(x-from[0]),4,100);s.focus_h=limit(Math.abs(y-from[1]),3,100);s.focus_x=limit((x+from[0])/2,1,100);s.focus_y=limit((y+from[1])/2,1,100)};
+  img.onpointerdown=e=>{e.preventDefault();from=at(e);img.setPointerCapture(e.pointerId)};
+  img.onpointermove=e=>{if(!from)return;const[x,y]=at(e);if(moved(x,y)){stretch(x,y);paint()}};
+  img.onpointerup=e=>{if(!from)return;const[x,y]=at(e);
+    if(moved(x,y))stretch(x,y);else{s.focus_x=limit(x,1,100);s.focus_y=limit(y,1,100);s.focus_w=s.focus_w||26;s.focus_h=s.focus_h||10}   // a click moves the box
+    from=null;done()};
+  img.onpointercancel=()=>from=null;
+  paint();controls();
+  return el('div',{},el('div',{className:'draw'},img,mark),tools)}
+
+// the gallery: every picture the team has added, ready for any video
+let target=null;
+async function openGallery(i){target=i;$('galTitle').textContent=i===null?'Gallery':`Choose a picture for scene ${i+1}`;$('galMsg').textContent='';$('galFiles').value='';$('gal').showModal();
+  try{await fillGallery()}catch(x){$('galMsg').textContent=x.message}}
+async function fillGallery(){const{pictures}=await api('/api/library');
+  if(!pictures.length)$('galMsg').textContent='No pictures yet. Add some above.';
+  $('galGrid').replaceChildren(...pictures.map(f=>el('div',{className:'thumb'},
+    el('button',{type:'button',className:'pick',ariaLabel:'Use this picture',disabled:target===null,onclick:()=>choose(f)},el('img',{src:'/library/'+f,alt:'',loading:'lazy'})),
+    button('Delete',async()=>{if(!confirm('Delete this picture from the gallery for everyone? Videos that already use it keep their copy.'))return;
+      try{await api('/api/library/delete',{file:f});await fillGallery()}catch(x){$('galMsg').textContent=x.message}}))))}
+async function choose(f){const i=target;try{const a=await api('/api/library/use',{id:P.id,file:f});$('gal').close();const note=applyPicture(i,a);if(note)info([note])}catch(x){$('galMsg').textContent=x.message}}
+$('galFiles').onchange=async()=>{const files=[...$('galFiles').files],bad=[];let last;
+  for(const[n,f]of files.entries()){$('galMsg').textContent=`Adding ${n+1} of ${files.length}…`;try{last=(await api('/api/library',f,true)).file}catch(x){bad.push(`${f.name}: ${x.message}`)}}
+  $('galFiles').value='';$('galMsg').textContent=bad.join(' ')||`Added ${files.length}.`;
+  if(files.length===1&&last&&target!==null)return choose(last);
+  try{await fillGallery()}catch(x){$('galMsg').textContent=x.message}};
+$('galClose').onclick=()=>$('gal').close();
+$('openGal').onclick=()=>openGallery(null);
 const url=n=>n&&P.photos[n-1]?`/files/${P.id}/${P.photos[n-1]}`:'';
 $('picForm').onsubmit=async e=>{e.preventDefault();calm();$('picMsg').textContent='Searching…';$('picGrid').replaceChildren();
   try{const{results}=await api('/api/images',{q:$('picQ').value});$('picMsg').textContent=results.length?'':'Nothing free was found. Try a shorter name.';
     $('picGrid').replaceChildren(...results.map(r=>el('button',{type:'button',title:`${r.title} (${r.licence})`,onclick:()=>use(r)},el('img',{src:r.url,alt:r.title,loading:'lazy'}),el('span',{className:'small',textContent:r.title.slice(0,40)}))))}
   catch(x){$('picMsg').textContent=x.message}};
-async function use(r){$('picMsg').textContent='Adding…';try{const a=await api('/api/image',{id:P.id,url:r.url});P.photos.push(a.photo);if(a.card)P.cards.push(a.photo);
-    const s=P.scenes[sel];let where=`scene ${sel+1}`;
-    if(s.type==='hook'||s.type==='point')s.pic=a.count;else if(s.type==='photo')s.photo=a.count;else where='your photos. Pick it on an Opening, Icon or Photo scene';
-    draw();changed(sel);$('picMsg').textContent=`Added to ${where}.`}catch(x){$('picMsg').textContent=x.message}}
+async function use(r){$('picMsg').textContent='Adding…';try{const a=await api('/api/image',{id:P.id,url:r.url}),note=applyPicture(sel,a);$('picMsg').textContent=note||`Added to scene ${sel+1}.`}catch(x){$('picMsg').textContent=x.message}}
 function changed(i){sel=i;$('ok').checked=false;$('make').disabled=true;if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}clearTimeout(timer);timer=setTimeout(preview,250)}
 function preview(lead){
   const n=P.scenes.reduce((a,s)=>a+s.say.length,0);$('len').textContent=`Scene ${sel+1} preview. Full video: about ${Math.round(n/(P.lang==='hi'?12.5:14)+P.scenes.length*.5)} sec`;
   const need={compare:2,stat:1,message:1};
-  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&P.cards.includes(P.photos[s.photo-1]),focus:s.focus_x||s.focus_y?[s.focus_x,s.focus_y]:null,pic:['hook','point'].includes(s.type)?url(s.pic):''}))};
+  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:SLOT.includes(s.type)?url(s.pic):'',bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
   $('prev').contentWindow.postMessage({preview:1,index:sel,lead:lead===true,data:d},location.origin)}
 // a new style or transition is easiest to judge across a scene change, so show the move into scene 2 or later
 function restyle(){if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}

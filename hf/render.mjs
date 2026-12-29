@@ -1,7 +1,7 @@
 // node render.mjs <base_url> <timeline.json> <audio.wav> <out.mp4>
 // Builds a HyperFrames composition from the timeline and renders it to MP4.
 import {spawn, execFileSync} from 'node:child_process';
-import {readFileSync, writeFileSync, copyFileSync, existsSync, readdirSync, mkdtempSync, rmSync} from 'node:fs';
+import {readFileSync, writeFileSync, copyFileSync, existsSync, readdirSync, mkdtempSync, mkdirSync, rmSync} from 'node:fs';
 import {join, dirname, resolve, extname} from 'node:path';
 import {homedir, tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -54,6 +54,8 @@ try {
   writeFileSync(join(dir, 'index.html'), html);
   for (const f of ['icons.js', 'wide.js']) copyFileSync(join(here, f), join(dir, f));
   copyFileSync(join(here, 'node_modules/gsap/dist/gsap.min.js'), join(dir, 'gsap.min.js'));
+  mkdirSync(join(dir, 'fonts'));
+  copyFileSync(join(here, 'fonts/Parkinsans.ttf'), join(dir, 'fonts/Parkinsans.ttf'));
 
   // no usage tracking, no self-updates, no add-on downloads
   const env = {...process.env, HYPERFRAMES_BROWSER_PATH: browser, HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1', HYPERFRAMES_SKIP_SKILLS: '1',

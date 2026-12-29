@@ -5,9 +5,11 @@
 <title>Reel</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
+/* the font of cyberin.in (SIL Open Font License, see fonts/). It has no Devanagari, so Hindi falls through to the next font */
+@font-face{font-family:"Parkinsans";src:url("fonts/Parkinsans.ttf") format("truetype");font-weight:300 800;font-display:block}
 html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
-#root{position:relative;width:1080px;height:1920px;overflow:hidden;color:var(--ink,#fff);font-family:"Avenir Next","Segoe UI","Kohinoor Devanagari","Nirmala UI",sans-serif}
-#root.hi{font-family:"Kohinoor Devanagari","Nirmala UI","Avenir Next",sans-serif}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;color:var(--ink,#fff);font-family:"Parkinsans","Avenir Next","Segoe UI","Kohinoor Devanagari","Nirmala UI",sans-serif}
+#root.hi{font-family:"Parkinsans","Kohinoor Devanagari","Nirmala UI",sans-serif}
 .layer{position:absolute;inset:0;overflow:hidden}
 .glow{position:absolute;border-radius:50%}
 .grid{position:absolute;inset:-80px;background-image:radial-gradient(var(--dot) 2.2px,transparent 2.6px);background-size:54px 54px;-webkit-mask-image:radial-gradient(ellipse 75% 55% at 50% 45%,#000 20%,transparent 75%)}
@@ -38,10 +40,10 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .hero{position:absolute;left:40px;right:40px;top:126px;height:270px;border-radius:30px;background:linear-gradient(120deg,var(--a),var(--b));transform-origin:0 50%}
 .hero svg{position:absolute;left:295px;top:40px;width:190px;height:190px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.25))}
 .block{position:absolute;border-radius:22px;background:var(--soft);transform-origin:0 50%}
-.list{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:34px}
-.row{display:flex;align-items:center;gap:36px;padding:38px 40px;font-weight:700;font-size:60px;line-height:1.3;border-radius:38px;overflow-wrap:anywhere}
-.badge{flex:none;width:96px;height:96px;border-radius:30px;background:var(--badge);display:flex;align-items:center;justify-content:center}
-.badge svg{width:60px;height:60px}
+.list{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.row{display:flex;align-items:center;gap:.6em;padding:.6em .66em;font-weight:700;font-size:60px;line-height:1.3;border-radius:38px;overflow-wrap:anywhere}
+.badge{flex:none;width:1.6em;height:1.6em;border-radius:.5em;background:var(--badge);display:flex;align-items:center;justify-content:center}
+.badge svg{width:1em;height:1em}
 .cmp{position:absolute;left:90px;right:90px;top:660px;height:690px;display:flex;flex-direction:column;justify-content:center;gap:42px}
 .card{display:flex;align-items:center;gap:40px;padding:52px 48px;font-weight:700;font-size:56px;line-height:1.3;border-radius:44px;overflow-wrap:anywhere}
 .card i{flex:none;width:118px;height:118px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:70px}
@@ -86,7 +88,13 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .shot{position:absolute;left:40px;width:1000px;height:620px;box-sizing:border-box;padding:14px;background:#fff;border-radius:36px;box-shadow:0 50px 90px rgba(0,0,0,.4)}
 .shot>div{position:relative;width:100%;height:100%;overflow:hidden;border-radius:24px}
 .shot img{width:100%;height:100%;object-fit:contain}
-.spot{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:10px solid #ffb020;box-shadow:0 0 0 6px rgba(0,0,0,.25);visibility:hidden}
+.stage{position:absolute;left:0;top:0;width:100%;height:100%}
+.spot{position:absolute;border:9px solid #ffb020;box-shadow:0 0 0 9999px rgba(5,10,25,.36);visibility:hidden}
+/* a see-through picture is shown exactly as it is, with nothing behind it */
+.pic.bare,.wpic.bare,.shot.bare{background:none;box-shadow:none;border-radius:0;padding:0}
+.shot.bare>div{border-radius:0}
+.bare img{filter:drop-shadow(0 18px 28px rgba(0,0,0,.28))}
+.wtall.bare img{box-shadow:none;border-radius:0}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(7px);transform:scale(1.05)}
 .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,22,.7),rgba(6,10,22,.58) 50%,rgba(6,10,22,.76))}
 /* widescreen (YouTube) */
@@ -112,10 +120,12 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .disc svg{width:190px;height:190px}
 .wpic{width:760px;height:520px;padding:52px;background:#fff;border-radius:28px;box-shadow:0 40px 80px rgba(0,0,0,.35)}
 .wpic img{width:100%;height:100%;object-fit:contain}
+.wpic.low{width:540px;height:300px;padding:28px}
+.wpic.low.bare{padding:0}
 .wtall img{display:block;max-width:760px;max-height:720px;border-radius:28px;box-shadow:0 40px 80px rgba(0,0,0,.4)}
 .wlist{width:100%;display:flex;flex-direction:column;gap:24px}
 .wrow{display:flex;align-items:center;gap:30px;padding:26px 32px;font-weight:700;font-size:44px;line-height:1.3;border-radius:24px;overflow-wrap:anywhere}
-.wrow .badge{width:68px;height:68px;border-radius:20px}
+.wrow .badge{width:68px;height:68px;border-radius:20px;font-size:60px}
 .wrow .badge svg{width:42px;height:42px}
 .wcards{display:flex;gap:48px;width:100%}
 .wcard{flex:1;display:flex;align-items:center;gap:36px;padding:56px 48px;font-weight:700;font-size:48px;line-height:1.3;border-radius:28px;overflow-wrap:anywhere}
@@ -131,7 +141,6 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .bwbar em{margin-left:18px;height:30px;width:46%;border-radius:15px;background:#fff}
 .view{position:relative;overflow:hidden}
 .view img{width:100%;height:100%;object-fit:contain}
-.view .spot{width:100px;height:100px;margin:-50px 0 0 -50px;border-width:8px}
 .menu{position:relative;padding:34px 38px 20px;background:#f5f7fb}
 .menu h4{font-size:38px;line-height:1.3;margin-bottom:22px}
 .wcursor{position:absolute;width:54px;height:70px;z-index:5;filter:drop-shadow(0 8px 8px rgba(0,0,0,.4))}
@@ -211,16 +220,48 @@ function plate(img) {
   if (img.complete && img.naturalWidth) look(); else img.addEventListener('load', look, {once:true});
 }
 
-// drifts a screenshot gently, or zooms to the spot being talked about and rings it
+// one-line text is made smaller until it fits, and measured again once the font has arrived
+function squeeze(e, min = 34) {
+  const from = parseFloat(e.style.fontSize || getComputedStyle(e).fontSize);
+  const go = () => { let z = from; e.style.fontSize = z + 'px'; while (z > min && e.scrollWidth > e.clientWidth) e.style.fontSize = (z -= 3) + 'px'; };
+  go(); document.fonts.ready.then(go);
+}
+
+// long text is set smaller until its block fits the room it has, and measured again once the font has arrived
+function fitText(els, height, max, min) {
+  const from = els.map(e => parseFloat(e.style.fontSize || getComputedStyle(e).fontSize));
+  const go = () => { let cut = 0; const set = () => els.forEach((e, i) => e.style.fontSize = from[i] - cut + 'px'); set(); while (from[0] - cut > min && height() > max) { cut += 3; set(); } };
+  go(); document.fonts.ready.then(go);
+}
+const stacked = list => () => [...list.children].reduce((sum, e) => sum + e.offsetHeight, 0) + parseFloat(getComputedStyle(list).rowGap || 0) * (list.children.length - 1);
+
+// A screenshot sits on a "stage" exactly its own size, so an area given in percent lands where it was drawn.
+// The stage drifts gently, or zooms until the area being talked about is large, and frames it.
 function zoomTo(img, holder, s, at, len) {
-  if (!s.focus) { tl.fromTo(img, {scale:1}, {scale:1.04, duration:len, ease:'none'}, at); return; }
-  const [x, y] = s.focus, zoomAt = at + Math.min(1.3, len*.3), Z = STYLE === 'minimal' ? 1.5 : 1.9;
-  const spot = el(holder, 'spot', '', `left:${x}%;top:${y}%`);
-  // zooming about the spot itself keeps it exactly where the ring is
-  tl.fromTo(img, {scale:1, transformOrigin:`${x}% ${y}%`}, {scale:Z, transformOrigin:`${x}% ${y}%`, duration:1, ease:'power2.inOut'}, zoomAt);
+  const stage = el(holder, 'stage');
+  stage.append(img);
+  const fit = () => {
+    const ratio = img.naturalWidth / img.naturalHeight, W = holder.clientWidth, H = holder.clientHeight;
+    const w = Math.min(W, H * ratio), h = w / ratio;
+    Object.assign(stage.style, {left:(W - w) / 2 + 'px', top:(H - h) / 2 + 'px', width:w + 'px', height:h + 'px'});
+  };
+  if (img.complete && img.naturalWidth) fit(); else img.addEventListener('load', fit, {once:true});
+  if (!s.focus) { tl.fromTo(stage, {scale:1}, {scale:1.04, duration:len, ease:'none'}, at); return; }
+  const [x, y, fw, fh] = s.focus, oval = s.mark === 'oval';
+  const w = Math.min(100, fw * (oval ? 1.3 : 1) + 1.5), h = Math.min(100, fh * (oval ? 1.45 : 1) + 1.5);
+  // the whole framed area always stays on screen, however far the zoom is turned up
+  const most = Math.min(98 / w, 98 / h), want = s.zoom || Math.min(62 / w, 50 / h, STYLE === 'minimal' ? 2 : 2.6);
+  const Z = Math.max(1, Math.min(want, most));
+  // bring the area towards the middle without ever showing past the picture's edge
+  const move = p => Math.min(0, Math.max(100 - 100 * Z, 50 - p * Z));
+  const zoomAt = at + Math.min(1.3, len * .3);
+  // near an edge the frame is trimmed to the picture, so no side of it is lost
+  const left = Math.max(0, x - w / 2), top = Math.max(0, y - h / 2), wide = Math.min(100, x + w / 2) - left, high = Math.min(100, y + h / 2) - top;
+  const spot = el(stage, 'spot', '', `left:${left}%;top:${top}%;width:${wide}%;height:${high}%;border-width:${9 / Z}px;border-radius:${oval ? '50%' : 14 / Z + 'px'}`);
+  tl.fromTo(stage, {scale:1, xPercent:0, yPercent:0, transformOrigin:'0 0'}, {scale:Z, xPercent:move(x), yPercent:move(y), transformOrigin:'0 0', duration:1, ease:'power2.inOut'}, zoomAt);
   tl.set(spot, {visibility:'visible'}, zoomAt + .9);
-  tl.fromTo(spot, {scale:2.2, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.4, ease:'back.out(2)', immediateRender:false}, zoomAt + .9);
-  tl.to(spot, {scale:1.18, duration:.4, yoyo:true, repeat:3, ease:'sine.inOut'}, zoomAt + 1.4);
+  tl.fromTo(spot, {scale:1.5, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.4, ease:'back.out(2)', immediateRender:false}, zoomAt + .9);
+  tl.to(spot, {scale:1.07, duration:.4, yoyo:true, repeat:3, ease:'sine.inOut'}, zoomAt + 1.4);
 }
 
 function build(data) {
@@ -266,10 +307,12 @@ bars = el(root, 'bars', D.scenes.map(() => '<i><b></b></i>').join(''));
 if (D.brand.logo) el(root, 'brandchip', `<img src="${esc(D.brand.logo)}" alt="">`);
 else if (D.brand.name && D.brand.name !== 'Your brand') el(root, 'brandchip', esc(D.brand.name));
 
-function title(box, text, at, top, size, cls = 'title') {
+function title(box, text, at, top, size, cls = 'title', lines = 3) {
   const words = String(text).split(/\s+/).filter(Boolean), n = [...text].length;
   const t = el(box, cls, words.map((w,i) => `<span class="w${words.length > 2 && i >= words.length - Math.ceil(words.length/3) ? ' accent' : ''}"><span>${esc(w)}</span></span>`).join(' '),
     (top == null ? '' : `top:${top}px;`) + `font-size:${size || (n <= 22 ? 110 : n <= 40 ? 92 : 74)}px`);
+  // a headline on one line by design is narrowed instead, by squeeze()
+  if (!cls.includes('top')) fitText([t], () => t.offsetHeight, parseFloat(t.style.fontSize) * 1.22 * lines, 54);
   // the opening headline is there from the first frame, which platforms often use as the thumbnail
   const spans = t.querySelectorAll('.w>span');
   if (at > 0 && STYLE === 'energetic') tl.fromTo(spans, {autoAlpha:0, scale:0, yPercent:90, rotation:-14}, {autoAlpha:1, scale:1, yPercent:0, rotation:0, duration:.45, ease:'back.out(1.5)', stagger:.06}, at + .08);
@@ -293,27 +336,28 @@ function tile(box, name, at, len, y) {
 }
 
 // a logo, screenshot or wide picture, shown whole on a white card
-function picture(box, src, at, len, y) {
-  const c = el(box, 'pic', `<img src="${esc(src)}" alt="">`, `top:${y}px`);
+function picture(box, src, at, len, y, bare) {
+  const c = el(box, bare ? 'pic bare' : 'pic', `<img src="${esc(src)}" alt="">`, `top:${y}px`);
   rise(c, at+.25); float(c, at+1.2, len-1.3, 18);
 }
 // a screenshot or wide photo: the card takes its shape, then zooms to the spot being talked about
 function shot(box, s, at, len) {
-  const c = el(box, 'shot', `<div><img src="${esc(s.photo)}" alt=""></div>`), img = c.querySelector('img');
+  const c = el(box, s.bare ? 'shot bare' : 'shot', `<div><img src="${esc(s.photo)}" alt=""></div>`), img = c.querySelector('img');
   const shape = () => {
     const h = Math.round(Math.min(860, Math.max(360, 972 * img.naturalHeight / img.naturalWidth + 28)));
     const w = Math.round(Math.min(1000, (h - 28) * img.naturalWidth / img.naturalHeight + 28));
     c.style.height = h + 'px'; c.style.width = w + 'px'; c.style.left = (1080 - w) / 2 + 'px'; c.style.top = Math.round(960 - h / 2) + 'px';
   };
   c.style.top = '650px';
-  if (img.complete && img.naturalWidth) shape(); else img.addEventListener('load', shape, {once:true});
+  const loaded = img.complete && img.naturalWidth;
+  if (loaded) shape(); else img.addEventListener('load', shape, {once:true});   // the card takes its shape before the stage measures it
   rise(c, at+.25);
   zoomTo(img, c.firstChild, s, at, len);
 }
 const V = {
-  hook(box, s, at, len) { title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); s.pic ? picture(box, s.pic, at, len, 850) : tile(box, s.icon, at, len, 900); },
+  hook(box, s, at, len) { title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); s.pic ? picture(box, s.pic, at, len, 850, s.bare) : tile(box, s.icon, at, len, 900); },
   point(box, s, at, len) {
-    if (s.pic) { title(box, s.title, at, 290); picture(box, s.pic, at, len, 780); return; }
+    if (s.pic) { title(box, s.title, at, 290); picture(box, s.pic, at, len, 780, s.bare); return; }
     if (points++ % 2) { title(box, s.title, at, 290); tile(box, s.icon, at, len, 820); return; }
     title(box, s.title, at, 250);
     const w = el(box, 'win glass', `<div class="bar"><u></u><u></u><u></u><em></em></div><div class="hero">${icon(s.icon, '#ffffff', mix(B,'#000000',.15))}</div>`);
@@ -328,18 +372,20 @@ const V = {
     const list = el(box, 'list'), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
     rows.forEach((x,i) => { const r = el(list, 'row glass', `<div class="badge"><svg viewBox="-30 -30 60 60"><path d="M-17 1L-5 13L18 -13" fill="none" style="stroke:var(--tick)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60"/></svg></div><div>${esc(x)}</div>`);
       rise(r, at+.55+i*step, {x:220, y:0, scale:.94}); tl.fromTo(r.querySelector('path'), {strokeDashoffset:60}, {strokeDashoffset:0, duration:.4}, at+.85+i*step); });
+    fitText([...list.children], stacked(list), 690, 34);
   },
   compare(box, s, at) {
     title(box, s.title, at, 260);
     const c = el(box, 'cmp');
     rise(el(c, 'card glass bad', `<i>✕</i><div>${esc(s.items[0])}</div>`), at+.45, {x:-260, y:0});
     rise(el(c, 'card glass good', `<i>✓</i><div>${esc(s.items[1])}</div>`), at+Math.max(1.2, s.voice*.45), {x:260, y:0});
+    fitText([...c.children], stacked(c), 690, 34);
   },
   stat(box, s, at, len) {
     if (STYLE !== 'minimal') tl.fromTo(el(box, 'rays'), {rotation:0, autoAlpha:0}, {rotation:40, autoAlpha:1, duration:len, ease:'none'}, at);
     title(box, s.title, at, 280);
     const n = [...String(s.big)].length, e = el(box, 'stat', esc(s.big), `font-size:${n<=4?340:260}px;white-space:nowrap`);
-    for (let z = parseInt(e.style.fontSize); z > 80 && e.scrollWidth > e.clientWidth; z -= 6) e.style.fontSize = z + 'px';
+    squeeze(e, 80);
     enter(e, {scale:2.2, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.55, ease:'expo.in'}, at+.3);
     if (STYLE !== 'minimal') tl.fromTo(e, {scale:1}, {scale:1.07, duration:.18, yoyo:true, repeat:1, immediateRender:false}, at+.87);
     if (s.items[0]) rise(el(box, 'label', esc(s.items[0])), at+1);
@@ -359,7 +405,7 @@ const V = {
     enter(el(p.firstChild, 'bubble', esc(s.items[0])), {scale:0}, {scale:1, duration:.6, ease:'back.out(1.6)'}, at+.9);
   },
   photo(box, s, at, len) {
-    if (s.card) { title(box, s.title, at, 250); shot(box, s, at, len); return; }
+    if (s.card || s.bare) { title(box, s.title, at, 250, null, 'title', 2); shot(box, s, at, len); return; }
     const img = document.createElement('img'); img.className = 'photo'; img.src = s.photo; box.append(img); el(box, 'shade');
     tl.fromTo(img, {scale:1.04, x:-14}, {scale:STYLE === 'energetic' ? 1.3 : STYLE === 'minimal' ? 1.08 : 1.18, x:14, duration:len, ease:'none'}, at);
     title(box, s.title, at, 230);
@@ -367,7 +413,8 @@ const V = {
   cta(box, s, at, len) {
     title(box, s.title, at, 270);
     const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
-    if (named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
+    if (s.pic) picture(box, s.pic, at, len, 600, s.bare);   // a picture chosen for the closing replaces the logo
+    else if (named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
     else tile(box, s.icon, at, len, 680);
     const y = 1170;
     if (s.big) {
@@ -388,7 +435,7 @@ const layouts = WIDE ? wideLayouts(title) : V;
 const WIPE = .5;
 D.scenes.forEach((s, i) => {
   const at = s.start, next = D.scenes[i+1]?.start ?? END, len = next - at;
-  const box = el(root, s.type === 'photo' && !s.card ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
+  const box = el(root, s.type === 'photo' && !s.card && !s.bare ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
   tl.set(box, {visibility:'visible'}, at); if (i < D.scenes.length-1) tl.set(box, {visibility:'hidden'}, next + .03);
   (layouts[s.type] || layouts.point)(inner, s, at, len);
   tl.fromTo(inner, {scale:1}, {scale:WIDE ? 1 + (MOVE.zoom - 1) * .4 : MOVE.zoom, duration:len, ease:'none'}, at);
@@ -440,6 +487,7 @@ else {
   let playing;
   addEventListener('message', async e => {
     if (e.origin !== location.origin || !e.data.preview) return;
+    await Promise.all([600, 800].map(w => document.fonts.load(w + ' 80px Parkinsans').catch(() => {})));
     await document.fonts.ready;
     playing?.kill();
     const d = e.data.data, LEN = 4.5;
