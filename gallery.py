@@ -21,10 +21,10 @@ def normalise(data):
 
 
 def folder():
-    d = config.DATA / "library"
+    d = config.data() / "library"
     if not d.is_dir():
         d.mkdir(parents=True)
-        for f in sorted(config.DATA.glob("*/photo-*.*"), key=lambda f: f.stat().st_mtime):   # pictures from earlier videos, once
+        for f in sorted(config.data().glob("*/photo-*.*"), key=lambda f: f.stat().st_mtime):   # pictures from earlier videos, once
             try: _keep(d, f.read_bytes())
             except UserError: pass
     return d

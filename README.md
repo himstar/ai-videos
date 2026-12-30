@@ -104,3 +104,52 @@ The layouts and motion are in `hf/template.html` (reels) and `hf/wide.js` (YouTu
 - Page text is sent to Anthropic, and voiceover text to Google. On Gemini's free tier, Google may use that text to improve its products.
 - Use only pages and pictures you have the rights to.
 - Videos and scripts are kept in `data/`, which is not committed.
+
+## Two panels
+
+One sign-in page, two PINs:
+
+| PIN in `.env` | Opens | Videos carry |
+|---|---|---|
+| `APP_TOKEN` | the business panel | your logo, name and website |
+| `CREATOR_TOKEN` | the creator panel, for story and information videos | a channel's name and ID, ending "follow" or "subscribe" |
+
+`CREATOR_TOKEN` needs at least 6 characters, must differ from `APP_TOKEN`, and only works when `APP_TOKEN` is set.
+Saving it needs no restart. Use **Sign out** to switch panels.
+
+The creator panel keeps its own videos, gallery and spending limit in `data/creator/`. Add a channel first, then
+press **Get ideas** or type your own topic. Science, tech, health, religion, history and money ideas are looked up
+on the web (in testing, one round cost about $0.27); stories and motivation are not. **Your view** is required,
+so every video has something of your own in it. Check the sources and facts before publishing.
+
+Instagram asks for its AI label on reels with a realistic AI voice.
+
+## Picture stories (creator panel)
+
+Choose **Full-screen photos** to fill each scene with a photo that slowly moves. This needs a free key from
+[Pexels](https://www.pexels.com/api/) (or [Pixabay](https://pixabay.com/api/docs/)) in `.env`:
+`PEXELS_API_KEY=` or `PIXABAY_API_KEY=`. Neither licence requires a credit; the photographers are thanked
+in the caption anyway, and that line can be deleted. Don't use a photo of a recognisable person in a way that
+could embarrass them or suggests they endorse you.
+
+**Get ideas** remembers what it has offered for each category, so it doesn't offer it again. Use **Focus on**
+to steer it, such as space or village life.
+
+## Publishing
+
+After a video is made, **Thumbnail, captions and publish** draws a YouTube thumbnail (1280x720) and a reel cover
+(1080x1920), writes the title, description, tags and social caption from the script, and can upload to YouTube.
+Instagram and Facebook are posted by hand: download the video and copy the caption.
+
+To connect YouTube (once), in [Google Cloud](https://console.cloud.google.com/):
+
+1. Turn on **YouTube Data API v3**.
+2. Under **Google Auth Platform**, set up the consent screen as *External* and publish it (*In production*);
+   in *Testing* the sign-in stops working after 7 days. Google shows an "unverified app" warning, which is
+   expected for your own app.
+3. Create a client of type **Desktop app** and put its ID and secret in `.env`.
+4. On the computer running Reel Maker, open **Settings > Connect YouTube** and choose your channel.
+
+Reel Maker asks only for permission to upload. The sign-in is kept in `data/youtube.json`; keep that private.
+Uploads start as **private** unless you choose otherwise. Custom thumbnails need a phone-verified channel.
+

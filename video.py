@@ -1,7 +1,7 @@
 """Script -> Gemini voiceover -> timed captions + original music -> MP4."""
 import array, base64, hashlib, json, math, os, re, shutil, subprocess, time, urllib.error, urllib.request, wave
 import auth, config
-from config import ROOT, UserError, VOICE_USD_PER_TOKEN, check_cap, key, spend, usage
+from config import ROOT, UserError, VOICE_USD_PER_TOKEN, check_cap, chirp_used, key, spend
 
 SR = 44100
 VOICE_MODELS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")  # the second is the stand-in
@@ -32,8 +32,8 @@ def chirp(voice): return "-Chirp3-HD-" in voice
 
 def voices(): return {k: v for k, v in VOICES.items() if not chirp(k) or key(CHIRP_KEY)}
 STYLE = {"reel": "confident, urgent but friendly, like a social media creator", "tutorial": "clear, friendly, helpful",
-         "ad": "warm, inviting, like a TV commercial"}
-MOOD = {"reel": "tense", "tutorial": "calm", "ad": "warm"}
+         "ad": "warm, inviting, like a TV commercial", "story": "unhurried and expressive, like a storyteller"}
+MOOD = {"reel": "tense", "tutorial": "calm", "ad": "warm", "story": "warm"}
 CHORDS = {"tense": ([[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]], 112), "calm": ([[3, 7, 10], [-2, 2, 5], [0, 3, 7], [-4, 0, 3]], 92),
           "warm": ([[-4, 0, 3], [3, 7, 10], [-2, 2, 5], [3, 7, 10]], 88)}
 END = re.compile(r"[.।,?!;:…]+[\"'”’)]*$")
@@ -50,7 +50,7 @@ def speak_chirp(text, voice, path):
     for attempt in range(3):
         try:
             path.write_bytes(base64.b64decode(json.load(urllib.request.urlopen(req, timeout=120))["audioContent"]))
-            before = usage().get("chirp_chars", 0); after = before + len(text)   # this app's characters only
+            before = chirp_used(); after = before + len(text)   # this app's characters only
             spend(chirp_chars=len(text), voice_usd=(max(0, after - CHIRP_FREE) - max(0, before - CHIRP_FREE)) * CHIRP_USD)
             return
         except urllib.error.HTTPError as e:
@@ -175,7 +175,7 @@ def voiceover(project, work, progress):
     style = STYLE[project["kind"]]; voice = project["voice"]
     if chirp(voice):   # only words not already recorded are charged for
         new = sum(len(s["say"]) for s in project["scenes"] if not kept_as(s["say"], voice, style).exists())
-        if new and usage().get("chirp_chars", 0) + new > CHIRP_STOP:
+        if new and chirp_used() + new > CHIRP_STOP:
             voice = STAND_IN[voice]
             progress("Chirp's free characters are used up this month, so a Gemini voice is reading", 5)
     if chirp(voice):   # Chirp is charged by the character, not by the request, so each scene is recorded alone
@@ -231,7 +231,7 @@ def make(project, work, out, base_url, progress):
         wav = work / f"voice-{i}.wav"
         with wave.open(str(wav)) as w: v = w.getnframes() / SR
         s.update(start=round(t, 3), voice=round(v, 3), words=time_words(s["say"], wav)); starts.append(t + .15)
-        t += v + ((1.6 if project.get("style") in ("calm", "smooth", "energetic", None) else 3.0) if i == len(scenes) - 1 else 0 if s.get("joined") else .45)
+        t += v + ((1.6 if project.get("style") in ("calm", "smooth", "energetic", "pictures", None) else 3.0) if i == len(scenes) - 1 else 0 if s.get("joined") else .45)
     project["duration"] = round(t, 3); n = len(scenes)
     music(MOOD[project["kind"]], t, work / "bed.wav")
     f = "".join(f"[{i}]adelay={int(o * 1000)}[a{i}];" for i, o in enumerate(starts)) + "".join(f"[a{i}]" for i in range(n))

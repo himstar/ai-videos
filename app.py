@@ -1,8 +1,8 @@
 """Reel Maker: a small local web app. Run ./start.command, then open http://127.0.0.1:8765"""
-import hmac, json, os, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
+import hmac, html, json, os, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import auth, config, gallery, pages, pictures, video, writer
+import auth, channels, config, gallery, pages, pictures, stock, thumbs, video, writer, youtube
 from fit import fit
 from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, usage
 
@@ -12,15 +12,15 @@ TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf
 # the looks drawn on one sheet (hf/looks.js); the rest are slides
 DRAWN = ("blueprint", "sketchnote", "ipad-sketch", "stick-explainer", "halftone-dossier", "hardcore-info", "living-screencast",
          "hologram-hud", "firefly-pointillism", "isometric-picture-book")
-LOOKS = {"background": ("paper", "blueprint", "brand", "navy", "light", "sky", "photo"), "style": ("calm", "smooth", "energetic", *DRAWN), "effect": ("lamp", "tools", "unroll", "wear", "none"), "transition": ("fade", "slide", "zoom"),
-         "shape": ("reel", "wide"), "logo": ("clear", "auto", "card", "white")}  # first is the default
+LOOKS = {"background": ("paper", "blueprint", "brand", "navy", "light", "sky", "photo"), "style": ("calm", "smooth", "energetic", "pictures", *DRAWN), "effect": ("lamp", "tools", "unroll", "wear", "none"), "transition": ("fade", "slide", "zoom"),
+         "shape": ("reel", "wide"), "logo": ("clear", "auto", "card", "white", "none")}  # first is the default
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
 
 
 def folder(pid):
-    if not re.fullmatch(r"[0-9a-f]{12}", str(pid)) or not (DATA / pid).is_dir(): raise UserError("That project could not be found.")
-    return DATA / pid
+    if not re.fullmatch(r"[0-9a-f]{12}", str(pid)) or not (config.data() / pid).is_dir(): raise UserError("That project could not be found.")
+    return config.data() / pid
 
 
 PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/sketch.js": "hf/sketch.js", "/looks.js": "hf/looks.js", "/drawn.js": "hf/drawn.js", "/fonts/Kalam-Regular.ttf": "hf/fonts/Kalam-Regular.ttf", "/fonts/Kalam-Bold.ttf": "hf/fonts/Kalam-Bold.ttf", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
@@ -50,7 +50,8 @@ def add_picture(d, data):
     return {"photo": name, "count": n, "card": pictures.card(d / name), "bare": pictures.cutout(d / name)}
 
 
-def brand():
+def brand(channel=None):
+    if config.panel() == "creator": return channels.look(channel)
     s = settings()
     return {"lang": "en", "colors": s["colors"], "brand": {"name": s["brand"]["name"], "site": s["brand"]["site"], "logo": f"/brand/{s['brand']['logo']}" if s["brand"]["logo"] else "",
                                                      "backdrop": f"/brand/{s['brand']['backdrop']}" if s["brand"].get("backdrop") else ""}}
@@ -111,7 +112,9 @@ def clean(p, d):
         if not video.END.search(say): say += "।" if p["lang"] == "hi" else "."
         scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom, "shapes": drawing(s.get("shapes")) if t in ("hook", "point") else [], "art": art(s.get("art") if t in ("hook", "point") else None)})
     if sum(len(s["say"]) for s in scenes) > letters: raise UserError(f"The voiceover is too long. Keep this video under about {'4 minutes' if wide else '90 seconds'}.")
-    return {**brand(), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
+    channel = channels.get(p.get("channel")) if config.panel() == "creator" else None
+    return {**brand(channel), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
+            "captions": p.get("captions") is not False, "endlogo": p.get("endlogo") is not False,
             **{k: p.get(k) if p.get(k) in v else v[0] for k, v in LOOKS.items()}}
 
 
@@ -147,6 +150,23 @@ def illustrate(d, scenes, limit=3):
     return added
 
 
+def picture_story(d, scenes, tall):
+    """A full-screen photo for each scene. Returns who took them and which scenes are still without one."""
+    used, credits, missing, stop = set(), {}, [], time.time() + 90
+    for i, s in enumerate(scenes, 1):
+        if s["type"] not in ("hook", "point"): continue
+        s["shapes"], s["art"] = [], {"piece": "none", "labels": [], "cue": "", "stamp": ""}
+        if not s.get("pic"):
+            try:   # a missing photo or a refused key must not lose a script that is already written
+                hit = next((h for h in (stock.find(s.get("picture"), tall) if s.get("picture") and time.time() < stop else []) if h["url"] not in used), None)
+                if not hit: raise UserError("nothing found")
+                s["pic"] = add_picture(d, pictures.fetch(hit["url"]))["count"]; used.add(hit["url"])
+                if hit["author"]: credits.setdefault(hit["source"], {})[hit["author"]] = 1
+            except UserError: missing.append(i)
+    if scenes and scenes[-1]["type"] == "cta": scenes[-1]["pic"] = scenes[0].get("pic") or 0   # end where it began
+    return credits, missing
+
+
 def looked_at(files, ours, near, names):
     """What Claude is shown. Fewer pictures are sent larger, so small labels on a screenshot stay readable."""
     seen, total, edge = [], 0, 1568 if len(files) <= 12 else 1100
@@ -168,19 +188,75 @@ def picture_notes(out, seen, ours, names):
     return notes
 
 
-def run(pid, project, d):
+def run(pid, project, d, panel):
+    config.use(panel)
     job = JOBS[pid]
     def progress(step, pct): job.update(step=step, pct=pct)
     with ONE_AT_A_TIME:
         work = d / "work"; shutil.rmtree(work, ignore_errors=True); work.mkdir()
         try:
             video.make(project, work, d / "new.mp4", f"http://127.0.0.1:{PORT}", progress)
-            (d / "new.mp4").replace(d / "video.mp4"); (d / "done.json").write_text(json.dumps({"name": project["name"], "kind": project["kind"], "lang": project["lang"], "shape": project["shape"], "seconds": project["duration"], "at": time.time()}, ensure_ascii=False), encoding="utf-8")
+            (d / "new.mp4").replace(d / "video.mp4"); (d / "done.json").write_text(json.dumps({"name": project["name"], "kind": project["kind"], "lang": project["lang"], "shape": project["shape"], "seconds": project["duration"], "at": time.time(),
+                                                        "marks": [[s["start"], s["title"]] for s in project["scenes"]]}, ensure_ascii=False), encoding="utf-8")
             job.update(state="done", pct=100, seconds=project["duration"])
         except UserError as e: job.update(state="error", error=str(e))
         except Exception:
             traceback.print_exc(); job.update(state="error", error="The video could not be made. Details are in the window where Reel Maker is running.")
         finally: shutil.rmtree(work, ignore_errors=True)
+
+
+def read_json(f): return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def chapters(done):
+    """YouTube chapters from the scene times. It needs three or more, the first at 0:00, each at least 10 seconds."""
+    marks, out = done.get("marks") or [], []
+    if done.get("shape") != "wide": return ""
+    for start, title in marks:
+        if not out or (start - out[-1][0] >= 10 and done["seconds"] - start >= 10): out.append((start if out else 0, re.sub(r"^\d+[.)]\s*", "", title) or "Start"))
+    return "\n".join(f"{int(t) // 60}:{int(t) % 60:02d} {name}" for t, name in out) if len(out) >= 3 else ""
+
+
+def publish_info(d):
+    """Everything the Publish window shows for one finished video."""
+    done = read_json(d / "done.json"); script = read_json(d / "script.json")
+    if not done or not (d / "video.mp4").exists(): raise UserError("Make the video first.")
+    scenes = script.get("scenes") or [{}]
+    return {"id": d.name, "name": done["name"], "shape": done["shape"], "lang": done["lang"], "headline": scenes[0].get("title") or done["name"],
+            "photos": [p.name for p in photos(d)], "post": read_json(d / "post.json"), "uploaded": read_json(d / "uploaded.json").get("video", ""),
+            "thumbs": {s: int((d / f"thumb-{s}.jpg").stat().st_mtime) for s in ("wide", "reel") if (d / f"thumb-{s}.jpg").exists()},
+            "youtube": {"ready": youtube.ready(), "connected": youtube.connected()} if config.panel() == "brand" else None}
+
+
+def thumbnail(d, p):
+    look = brand(channels.get(read_json(d / "script.json").get("channel")) if config.panel() == "creator" else None)
+    names = [x.name for x in photos(d)]; picture = str(p.get("picture") or "")
+    headline = " ".join(str(p.get("headline") or "").split())[:90]
+    if not headline: raise UserError("Type the words for the thumbnail.")
+    logo_mode = p.get("logo") if p.get("logo") in LOOKS["logo"] else "clear"
+    first = (read_json(d / "script.json").get("scenes") or [{}])[0]
+    thumbs.make(d, {"headline": headline, "badge": " ".join(str(p.get("badge") or "").split())[:32], "picture": f"/files/{d.name}/{picture}" if picture in names else "",
+                    "theme": p.get("theme") if p.get("theme") in thumbs.THEMES else "dark", "lang": "hi" if re.search("[\u0900-\u097f]", headline) else "en",
+                    "icon": first.get("icon") if first.get("icon") in writer.ICONS else "star", "colors": look["colors"], "logoMode": logo_mode,
+                    "logo": "" if logo_mode == "none" else look["brand"]["logo"], "name": "" if logo_mode == "none" or look["brand"]["name"] == "Your brand" else look["brand"]["name"]},
+                f"http://127.0.0.1:{PORT}")
+    return publish_info(d)
+
+
+UPLOADS = {}
+
+
+def send(pid, d, p):
+    job = UPLOADS[pid]
+    try:
+        vid, note = youtube.upload(d / "video.mp4", p.get("title"), p.get("description"), p.get("tags") or [], p.get("privacy"), p.get("kids") is True,
+                                   d / f"thumb-{'wide' if read_json(d / 'done.json').get('shape') == 'wide' else 'reel'}.jpg" if p.get("thumbnail") else None,
+                                   lambda step: job.update(step=step))
+        (d / "uploaded.json").write_text(json.dumps({"video": vid, "at": time.time()}), encoding="utf-8")
+        job.update(state="done", video=vid, note=note)
+    except UserError as e: job.update(state="error", error=str(e))
+    except Exception:
+        traceback.print_exc(); job.update(state="error", error="The upload failed. Check YouTube Studio before trying again. Details are in the window where Reel Maker is running.")
 
 
 def code():
@@ -193,14 +269,31 @@ STARTED = code()
 
 def state():
     done = []
-    for f in sorted(DATA.glob("*/done.json"), key=lambda f: -f.stat().st_mtime)[:12]: done.append({"id": f.parent.name, **json.loads(f.read_text(encoding="utf-8"))})
-    s = settings()
-    return {"stale": code() != STARTED, "login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
+    for f in sorted(config.data().glob("*/done.json"), key=lambda f: -f.stat().st_mtime)[:12]: done.append({"id": f.parent.name, **json.loads(f.read_text(encoding="utf-8"))})
+    s = settings(); creator = config.panel() == "creator"
+    if creator:   # nothing about the business goes to this panel
+        s = {"brand": {"name": "", "site": "", "logo": ""}, "colors": config.DEFAULTS["colors"], "model": s["model"], "monthly_cap_usd": config.cap()}
+    return {"panel": config.panel(), "channels": channels.listing() if creator else [],
+            "categories": [{"id": k, "label": v[0], "search": v[1]} for k, v in channels.CATEGORIES.items()] if creator else [],
+            "stock": stock.connected(), "stale": code() != STARTED, "youtube": {"ready": youtube.ready(), "connected": youtube.connected()}, "login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": {**usage(), "chirp_chars": config.chirp_used()}, "settings": s, "look": brand(), "models": list(MODELS),
             "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.voices().items()], "chirp": {"on": bool(key(video.CHIRP_KEY)), "limit": video.CHIRP_STOP}, "icons": sorted(writer.ICONS), "recent": done}
 
 
 def post(path, q, body):
-    if path == "/api/project": pid = secrets.token_hex(6); (DATA / pid).mkdir(); return {"id": pid}
+    creator = config.panel() == "creator"
+    if path == "/api/images":
+        p = json.loads(body or b"{}")
+        if re.search(r"\blogos?\b", str(p.get("q") or ""), re.I) or not stock.connected(): return {"results": pictures.search(p.get("q"))}
+        return {"results": stock.find(p.get("q"), p.get("shape") != "wide") or pictures.search(p.get("q"))}
+    if creator and path in ("/api/logo", "/api/backdrop", "/api/settings"): raise UserError("Unknown request.")
+    if creator and path in ("/api/channel", "/api/channel/delete", "/api/cap", "/api/ideas"):
+        p = json.loads(body or b"{}")
+        if path == "/api/ideas": return writer.ideas(p.get("category"), p.get("lang"), p.get("focus"))
+        if path == "/api/channel": return {"saved": channels.save(p)["id"], "state": state()}
+        if path == "/api/channel/delete": channels.remove(p.get("id"))
+        else: channels.set_cap(p.get("cap"))
+        return state()
+    if path == "/api/project": pid = secrets.token_hex(6); (config.data() / pid).mkdir(); return {"id": pid}
     if path == "/api/logo":
         s = settings(); s["brand"]["logo"] = store(DATA, f"logo-{secrets.token_hex(3)}", body); save_settings(s); return state()
     if path == "/api/backdrop":
@@ -210,10 +303,38 @@ def post(path, q, body):
     if path == "/api/library":
         return {"file": gallery.add(body)}
     p = json.loads(body or b"{}")
+    if path == "/api/publish": return publish_info(folder(p.get("id")))
+    if path == "/api/post":
+        d = folder(p.get("id")); info = publish_info(d); done = read_json(d / "done.json")
+        script = read_json(d / "script.json")
+        look = brand(channels.get(script.get("channel")) if creator else None)["brand"]
+        out = writer.post(script.get("scenes") or [], done["lang"], done["shape"], look["name"], "" if creator else look["site"])
+        marks = chapters(done)
+        if marks: out["youtube_description"] += "\n\n" + marks
+        (d / "post.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        return {**info, "post": out}
+    if path == "/api/thumbnail": return thumbnail(folder(p.get("id")), p)
+    if path.startswith("/api/youtube/"):
+        if creator: raise UserError("Unknown request.")
+        if path == "/api/youtube/connect": return {"url": youtube.start(f"http://127.0.0.1:{PORT}/oauth/youtube")}
+        if path == "/api/youtube/disconnect": youtube.disconnect(); return state()
+        if path == "/api/youtube/upload":
+            d = folder(p.get("id")); publish_info(d)
+            if UPLOADS.get(d.name, {}).get("state") == "working": raise UserError("This video is already being uploaded.")
+            if JOBS.get(d.name, {}).get("state") == "working": raise UserError("Wait until the video has finished being made.")
+            if not youtube.connected(): raise UserError("Connect the YouTube channel in Settings first.")
+            UPLOADS[d.name] = {"state": "working", "step": "Starting"}
+            threading.Thread(target=send, args=(d.name, d, p), daemon=True).start()
+            return {"ok": True}
     if path == "/api/write":
         d = folder(p.get("id")); text, title, cut = str(p.get("text") or "").strip(), "", False
         if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
         near, notes = {}, []
+        channel, view, sources = None, "", []
+        if creator:
+            channel = channels.get(p.get("channel")); view = str(p.get("view") or "").strip()[:400]
+            if len(view) < 10: raise UserError("Add your view: a line or two in your own words. It makes the video yours.")
+            sources = [x.strip()[:300] for x in str(p.get("sources") or "").splitlines() if x.strip()][:8]
         ours = {x.name for x in photos(d)}   # anything here now was uploaded; the link's pictures come after
         names = p.get("names") if isinstance(p.get("names"), dict) else {}
         link = str(p.get("url") or "").strip()
@@ -240,17 +361,29 @@ def post(path, q, body):
             notes.append("You gave only a topic, so Claude added details from its own knowledge. Check every figure before publishing.")
             if seconds < 45: notes.append("Choose 45s or 60s next time: a topic like this has more to say than a short video can hold.")
         source = text[:pages.LIMIT] or "No text was given. The uploaded screenshots are the source."
-        out = writer.write(source, title, p["kind"], p["lang"], seconds, shape, str(p.get("note") or "")[:500], seen, topic)
+        story = bool(channel) and p.get("visuals") == "pictures"
+        if story and not stock.connected(): raise UserError("Picture stories need a free Pexels or Pixabay key in the .env file. Choose Drawings for now.")
+        out = writer.write(source, title, p["kind"], p["lang"], seconds, shape, str(p.get("note") or "")[:500], seen, topic, channel, view, story)
+        if channel:   # the closing is the channel's own, whatever the script said
+            if out["scenes"] and out["scenes"][-1]["type"] == "cta": out["scenes"].pop()
+            out["scenes"].append(channels.closing(channel, p["lang"]))
+            out["check"] += [f"Source: {x}" for x in sources]
+            out["channel"] = channel["id"]
+        if story:
+            credits, missing = picture_story(d, out["scenes"], shape == "reel")
+            if missing: notes.append(f"No picture found for scene {', '.join(map(str, missing))}. Use Add picture there.")
+            if credits:   # not required by either licence, but kind, and Pexels asks for it where possible
+                line = "Photos: " + "; ".join(f"{', '.join(names)} ({source})" for source, names in credits.items())
+                out["caption"] = f"{out['caption']}\n{line}".strip(); notes.append("Photographers are thanked at the end of the caption. You may delete that line.")
+            out["style"] = "pictures"
         out["scenes"] = [fit(s, len(photos(d)), i)[0] for i, s in enumerate(out["scenes"], 1)]
         notes += picture_notes(out, seen, ours, names)
         found = []
-        if p.get("find_picture"): found = illustrate(d, out["scenes"])
+        if p.get("find_picture") and not story: found = illustrate(d, out["scenes"])
         return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)],
                 "bares": [x.name for x in photos(d) if pictures.cutout(x)], "found": found, "cut": cut, "notes": notes}
     if path == "/api/fit":
         return {"scene": fit(p["scene"], int(p.get("photos") or 0))[0]}
-    if path == "/api/images":
-        return {"results": pictures.search(p.get("q"))}
     if path == "/api/image":
         return add_picture(folder(p.get("id")), pictures.fetch(p.get("url")))
     if path == "/api/library/use":
@@ -264,7 +397,7 @@ def post(path, q, body):
         if JOBS.get(d.name, {}).get("state") == "working": raise UserError("This video is already being made.")
         (d / "script.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
         JOBS[d.name] = {"state": "working", "step": "Waiting for its turn", "pct": 0}
-        threading.Thread(target=run, args=(d.name, project, d), daemon=True).start()
+        threading.Thread(target=run, args=(d.name, project, d, config.panel()), daemon=True).start()
         return {"ok": True, "scenes": p["scenes"], "notes": [note for _, note in fitted if note]}
     if path == "/api/settings":
         s = settings(); s["brand"].update(name=str(p["name"])[:60] or "Your brand", site=str(p["site"])[:60])
@@ -301,9 +434,9 @@ class Handler(BaseHTTPRequestHandler):
         # through a Cloudflare tunnel every visitor arrives from this computer, so count them by their real address
         if who == "127.0.0.1": who = self.headers.get("Cf-Connecting-Ip") or who
         result = auth.attempt(who, given)
-        print(f"Sign-in from {who}: " + {"ok": "accepted", "wrong": "wrong token", "wait": "locked after too many wrong tries"}[result], flush=True)
-        if result != "ok": return self.redirect(f"/login?e={result}")
-        return self.redirect("/", auth.session(self.headers.get("X-Forwarded-Proto") == "https"))
+        print(f"Sign-in from {who}: " + {"brand": "accepted", "creator": "accepted (creator panel)", "wrong": "wrong token", "wait": "locked after too many wrong tries"}[result], flush=True)
+        if result in ("wrong", "wait"): return self.redirect(f"/login?e={result}")
+        return self.redirect("/", auth.session(result, self.headers.get("X-Forwarded-Proto") == "https"))
     def file(self, f, download=None):
         size = f.stat().st_size; a, b = 0, size - 1; m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
         if m and int(m[1]) < size: a, b = int(m[1]), min(int(m[2] or b), b)
@@ -316,17 +449,28 @@ class Handler(BaseHTTPRequestHandler):
     def handle_one(self, posting):
         u = urllib.parse.urlsplit(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         try:
+            config.use("brand")   # a connection is reused, so never keep the last request's panel
             host = self.headers.get("Host") or ""
             # without a login wall only this computer's own address is accepted; a form or script must come from our own page
             if (not auth.TOKEN and host not in HOSTS) or (posting and self.headers.get("Origin") not in (f"http://{host}", f"https://{host}")):
                 self.close_connection = True; return self.reply(403, {"error": "Not allowed."})
+            # Google sends the channel owner back here; the one-time code word in the address is what proves it was asked for
+            if u.path == "/oauth/youtube" and not posting and host in HOSTS:
+                try: youtube.finish(q.get("state"), q.get("code")); said = "YouTube is connected. You can close this tab and reload Reel Maker."
+                except UserError as e: said = str(e)
+                return self.reply(200, f"<!doctype html><meta charset=utf-8><title>Reel Maker</title><p style='font:18px system-ui;padding:40px'>{html.escape(said)}</p>".encode(), TYPES["html"])
             if auth.TOKEN:
                 if u.path == "/login": return self.login(u, posting)
                 renderer = not posting and u.path.startswith(("/files/", "/brand/")) and hmac.compare_digest((self.headers.get("X-Reel-Key") or "").encode(), auth.INTERNAL.encode())
-                if not renderer and not auth.signed_in(self.headers.get("Cookie")):
+                panel = None if renderer else auth.signed_in(self.headers.get("Cookie"))
+                if renderer:   # our renderer has no sign-in; the folder in the address says whose video it is
+                    m = re.match(r"/files/([0-9a-f]{12})/", u.path)
+                    if m and (DATA / "creator" / m[1]).is_dir(): config.use("creator")
+                elif not panel:
                     self.close_connection = True   # nothing is read from someone who hasn't signed in
                     if posting or u.path.startswith("/api/"): return self.reply(401, {"error": "Please sign in again."})
                     return self.redirect("/login")
+                if panel: config.use(panel)
                 if posting and u.path == "/logout": self.close_connection = True; return self.redirect("/login", auth.signed_out())
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 <= n <= 15_000_000: self.close_connection = True; return self.reply(413, {"error": "That file is too large (15 MB maximum)."})
@@ -336,10 +480,11 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/state": return self.reply(200, state())
             if u.path == "/api/library": return self.reply(200, {"pictures": gallery.entries()})
             if u.path.startswith("/library/"): return self.file(gallery.path(u.path[len("/library/"):]))
-            if u.path == "/api/job": return self.reply(200, JOBS.get(q.get("id"), {"state": "none"}))
-            m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/((?:logo|backdrop)-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)
-            f = DATA / m[1] / m[2] if m else DATA / b[1] if b else None
-            if f and f.is_file(): return self.file(f, (re.sub(r'[\\/:*?"<>|]', "", q["name"])[:80] or "video") + ".mp4" if q.get("name") else None)
+            if u.path == "/api/youtube/status": return self.reply(200, UPLOADS.get(folder(q.get("id")).name, {"state": "none"}))
+            if u.path == "/api/job": return self.reply(200, JOBS.get(folder(q.get("id")).name, {"state": "none"}))
+            m = re.fullmatch(r"/files/([0-9a-f]{12})/(video\.mp4|thumb-(?:wide|reel)\.jpg|photo-\d+\.(?:jpg|png|webp))", u.path); b = re.fullmatch(r"/brand/((?:logo|backdrop)-[0-9a-f]{6}\.(?:jpg|png|webp))", u.path)
+            f = config.data() / m[1] / m[2] if m else DATA / b[1] if b and config.panel() == "brand" else None
+            if f and f.is_file(): return self.file(f, (re.sub(r'[\\/:*?"<>|]', "", q["name"])[:80] or "video") + f.suffix if q.get("name") else None)
             self.reply(404, {"error": "Not found."})
         except UserError as e: self.reply(400, {"error": str(e)})
         except (BrokenPipeError, ConnectionResetError): pass
@@ -364,6 +509,7 @@ if __name__ == "__main__":
     except OSError: sys.exit(f"Reel Maker is already running, or another program uses port {PORT}. Close the other Reel Maker window, then start it again.")
     print(f"Reel Maker is running. Open http://127.0.0.1:{PORT}  (press Ctrl+C to stop)")
     if host == "0.0.0.0" and auth.network_ip(): print(f"Staff on your network: http://{auth.network_ip()}:{PORT}")
+    if key("CREATOR_TOKEN") and not auth.creator_token(): print(f"CREATOR_TOKEN is ignored: it needs APP_TOKEN set, at least {auth.SHORTEST} characters, and must differ from APP_TOKEN.")
     print("Sign-in with APP_TOKEN is on." if auth.TOKEN else "No APP_TOKEN in .env, so only this computer can open it.", flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: sys.exit(0)

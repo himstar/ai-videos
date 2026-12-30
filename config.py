@@ -8,6 +8,31 @@ KEYS = (ROOT / ".env", Path.home() / ".reel-voice.env")  # first match wins
 SETTINGS = ROOT / "settings.json"
 _lock = threading.Lock()
 
+CREATOR_SETTINGS = DATA / "creator" / "settings.json"
+_here = threading.local()   # which panel this request or video belongs to
+
+
+def use(panel): _here.panel = panel
+
+
+def panel(): return getattr(_here, "panel", "brand")
+
+
+def data():
+    """The business panel keeps data/ as it always has; the creator panel has its own folder inside it."""
+    d = DATA if panel() == "brand" else DATA / "creator"
+    d.mkdir(exist_ok=True); return d
+
+
+def creator_settings():
+    s = {"monthly_cap_usd": 5.0, "channels": []}
+    if CREATOR_SETTINGS.exists(): s.update(json.loads(CREATOR_SETTINGS.read_text(encoding="utf-8")))
+    return s
+
+
+def cap(): return (settings() if panel() == "brand" else creator_settings())["monthly_cap_usd"]
+
+
 DEFAULTS = {
     "brand": {"name": "Your brand", "site": "", "logo": ""},
     "colors": ["#14213D", "#E63946", "#FFB703", "#1D7874"],
@@ -48,11 +73,17 @@ def save_settings(s): SETTINGS.write_text(json.dumps(s, ensure_ascii=False, inde
 
 
 def _ledger():
-    f = DATA / f"usage-{time.strftime('%Y-%m')}.json"
+    f = data() / f"usage-{time.strftime('%Y-%m')}.json"
     return f, (json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"claude_usd": 0, "voice_usd": 0, "scripts": 0, "videos": 0})
 
 
 def usage(): return _ledger()[1]
+
+
+def chirp_used():
+    """Google's free allowance is one for the whole account, so both panels count towards it."""
+    files = [d / f"usage-{time.strftime('%Y-%m')}.json" for d in (DATA, DATA / "creator")]
+    return sum(json.loads(f.read_text(encoding="utf-8")).get("chirp_chars", 0) for f in files if f.exists())
 
 
 def spend(**add):
@@ -63,6 +94,6 @@ def spend(**add):
 
 
 def check_cap():
-    u, cap = usage(), settings()["monthly_cap_usd"]
-    if u["claude_usd"] + u["voice_usd"] >= cap:
-        raise UserError(f"This month's spending limit (${cap:.2f}) has been reached. Raise it in Brand & limits to continue.")
+    u, most = usage(), cap()
+    if u["claude_usd"] + u["voice_usd"] >= most:
+        raise UserError(f"This month's spending limit (${most:.2f}) has been reached. Raise it in Settings to continue.")

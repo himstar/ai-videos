@@ -1,23 +1,18 @@
 // node render.mjs <base_url> <timeline.json> <audio.wav> <out.mp4>
 // Builds a HyperFrames composition from the timeline and renders it to MP4.
 import {spawn, execFileSync} from 'node:child_process';
-import {readFileSync, writeFileSync, copyFileSync, existsSync, readdirSync, mkdtempSync, mkdirSync, rmSync} from 'node:fs';
+import {readFileSync, writeFileSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, rmSync} from 'node:fs';
 import {join, dirname, resolve, extname} from 'node:path';
-import {homedir, tmpdir} from 'node:os';
+import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
+import {findBrowser} from './browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [base, dataFile, wav, out] = process.argv.slice(2);
 const data = JSON.parse(readFileSync(dataFile, 'utf8'));
 const dir = mkdtempSync(join(tmpdir(), 'reel-hf-'));
 
-const cache = join(homedir(), 'Library/Caches/ms-playwright');
-const shells = existsSync(cache) ? readdirSync(cache).filter(d => d.startsWith('chromium_headless_shell')).sort().reverse().map(d => join(cache, d, 'chrome-headless-shell-mac-arm64/chrome-headless-shell')) : [];
-const windows = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean)
-  .flatMap(d => [join(d, 'Google/Chrome/Application/chrome.exe'), join(d, 'Microsoft/Edge/Application/msedge.exe')]);
-const browser = [process.env.CHROME_PATH, ...shells, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ...windows,
-  '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
-if (!browser) throw new Error('No Chrome or Edge browser was found. Install one, or set CHROME_PATH.');
+const browser = findBrowser();
 
 try {
   // pictures are served by the app: copy them next to the page

@@ -6,6 +6,15 @@ DAYS = 30                  # how long a sign-in lasts
 TRIES, WINDOW = 10, 600    # wrong tokens allowed per device in ten minutes
 SHORTEST = 6
 TOKEN = (key("APP_TOKEN") or "").strip()      # read once: restart the app after changing it
+# The second PIN opens the creator panel. It is read each time, so adding it needs no restart.
+def creator_token():
+    t = (key("CREATOR_TOKEN") or "").strip()
+    return t if TOKEN and len(t) >= SHORTEST and t != TOKEN else ""
+
+
+def tokens(): return {"brand": TOKEN, **({"creator": creator_token()} if creator_token() else {})}
+
+
 INTERNAL = secrets.token_hex(24)              # lets our own video renderer read pictures
 _failed, _lock = {}, threading.Lock()
 
@@ -21,37 +30,41 @@ def network_ip():
         except OSError: return None
 
 
-def _sign(expiry): return hmac.new(TOKEN.encode(), f"reel-maker:{expiry}".encode(), hashlib.sha256).hexdigest()
+def _sign(panel, expiry): return hmac.new(tokens()[panel].encode(), f"reel-maker:{panel}:{expiry}".encode(), hashlib.sha256).hexdigest()
 
 
-def session(secure):
+def session(panel, secure):
     """The Set-Cookie value for someone who gave the right token. Changing the token signs everyone out."""
     expiry = int(time.time()) + DAYS * 86400
-    return f"reel_session={expiry}.{_sign(expiry)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={DAYS * 86400}" + ("; Secure" if secure else "")
+    return f"reel_session={expiry}.{panel}.{_sign(panel, expiry)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={DAYS * 86400}" + ("; Secure" if secure else "")
 
 
 def signed_out(): return "reel_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
 
 
 def _valid(value):
-    expiry, _, mark = value.partition(".")
-    return expiry.isdigit() and int(expiry) > time.time() and hmac.compare_digest(mark.encode(), _sign(int(expiry)).encode())
+    """The panel a cookie opens, or None."""
+    expiry, _, rest = value.partition(".")
+    panel, _, mark = rest.partition(".")
+    if not (expiry.isdigit() and int(expiry) > time.time() and panel in tokens()): return None
+    return panel if hmac.compare_digest(mark.encode(), _sign(panel, int(expiry)).encode()) else None
 
 
 def signed_in(header):
     # read by hand: other apps on the same address share its cookies, and one odd cookie makes Python's parser drop them all
     pairs = (part.strip().partition("=") for part in (header or "").split(";"))
-    return any(name == "reel_session" and _valid(value) for name, _, value in pairs)
+    return next((p for p in (_valid(value) for name, _, value in pairs if name == "reel_session") if p), None)
 
 
 def attempt(who, given):
-    """"ok", "wrong" or "wait"."""
+    """The panel the token opens ("brand" or "creator"), "wrong" or "wait"."""
     now = time.time()
     with _lock:
         for k in [k for k, v in _failed.items() if now - v[-1] > WINDOW]: del _failed[k]
         recent = [t for t in _failed.get(who, []) if now - t < WINDOW]
         if len(recent) >= TRIES: return "wait"
-        if hmac.compare_digest(given.strip().encode(), TOKEN.encode()): _failed.pop(who, None); return "ok"
+        for panel, token in tokens().items():
+            if hmac.compare_digest(given.strip().encode(), token.encode()): _failed.pop(who, None); return panel
         _failed[who] = recent + [now]
     time.sleep(.5)
     return "wrong"

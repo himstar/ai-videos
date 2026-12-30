@@ -87,7 +87,7 @@ function wideLayouts(title, mark) {
     },
     cta(box, s, at, len) {
       const w = el(box, 'wrap stack');
-      const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
+      const named = D.endlogo !== false && (D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand'));
       if (s.pic) lift(el(w, s.bare ? 'wpic low bare' : 'wpic low', `<img src="${esc(s.pic)}" alt="">`), at+.2);   // replaces the logo
       else if (named) lift(el(w, 'logo wlogo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.2);
       head(w, s, at, size(s, 96, 74));

@@ -1,6 +1,6 @@
 """Free pictures from Wikimedia Commons: public domain and CC0 only, so no credit line is needed."""
 import json, re, subprocess, time, urllib.parse
-import pages
+import pages, stock
 from config import UserError
 
 API = "https://commons.wikimedia.org/w/api.php"
@@ -95,7 +95,7 @@ def best(query):
 
 
 def fetch(url):
-    if not str(url).startswith(FILES): raise UserError("Pictures can only be added from Wikimedia Commons.")
+    if not str(url).startswith(FILES + stock.FILES): raise UserError("Pictures can only be added from the free picture search.")
     return pages.get(url, 12_000_000)[0]
 
 

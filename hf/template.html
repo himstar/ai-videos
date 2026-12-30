@@ -18,7 +18,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .grid{position:absolute;inset:-80px;background-image:radial-gradient(var(--dot) 2.2px,transparent 2.6px);background-size:54px 54px;-webkit-mask-image:radial-gradient(ellipse 75% 55% at 50% 45%,#000 20%,transparent 75%)}
 .vig{position:absolute;inset:0;background:radial-gradient(ellipse 90% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
 .scene{position:absolute;inset:0;overflow:hidden;visibility:hidden}
-.bars{position:absolute;left:60px;right:60px;top:74px;display:flex;gap:12px;z-index:50}
+.bars{position:absolute;left:60px;right:60px;top:74px;display:none;gap:12px;z-index:50}
 .bars i{flex:1;height:9px;border-radius:9px;background:var(--track);overflow:hidden}
 .bars b{display:block;width:100%;height:100%;background:var(--a);transform:scaleX(0);transform-origin:0 50%}
 .brandchip{position:absolute;left:60px;top:116px;z-index:50;font-size:36px;font-weight:700;opacity:.85}
@@ -69,6 +69,8 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .bubble{background:#fff;border-radius:8px 36px 36px 36px;padding:34px;font-size:40px;line-height:1.45;font-weight:600;box-shadow:0 12px 30px rgba(16,24,40,.12);transform-origin:0 0}
 .photo{position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.2) 34%,rgba(0,0,0,.1) 60%,rgba(0,0,0,.85) 84%)}
+.stories .onphoto .title,.stories .onphoto .logo,.stories .onphoto .site,.stories .onphoto .wsite{color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.75)}
+.stories .brandchip.text{color:#fff;background:rgba(6,10,22,.55);padding:8px 22px;border-radius:40px}
 .logo{position:absolute;left:240px;top:660px;width:600px;height:340px;display:flex;align-items:center;justify-content:center;font-size:100px;font-weight:800;text-align:center;line-height:1.2}
 .logo img{width:480px;max-height:100%;object-fit:contain}
 .logo img.plate{background:#fff;padding:44px 52px;border-radius:44px;box-shadow:0 40px 80px rgba(0,0,0,.45)}
@@ -112,7 +114,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(7px);transform:scale(1.05)}
 .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,22,.7),rgba(6,10,22,.58) 50%,rgba(6,10,22,.76))}
 /* widescreen (YouTube) */
-.wide .bars{top:auto;bottom:0;left:0;right:0;gap:3px}
+.wide .bars{display:flex;top:auto;bottom:0;left:0;right:0;gap:3px}
 .wide .bars i{height:7px;border-radius:0}
 .wide .brandchip{left:48px;top:40px;font-size:30px}
 .wide .brandchip img{height:52px}
@@ -290,13 +292,14 @@ function zoomTo(img, holder, s, at, len) {
 }
 
 function build(data) {
-D = data; END = D.duration; points = 0; sketched = new Set(); tl = gsap.timeline({paused: true});
+// "blank" leaves the logo and the name off the whole video
+D = data.logo === 'none' ? {...data, brand: {...data.brand, logo: '', name: ''}} : data; END = D.duration; points = 0; sketched = new Set(); tl = gsap.timeline({paused: true});
 STYLE = ['smooth', 'energetic'].includes(D.style) ? D.style : 'calm';
 MOVE = {calm:{drift:0, zoom:1}, smooth:{drift:1, zoom:1.045}, energetic:{drift:1.7, zoom:1.055}}[STYLE];
 const WIDE = D.shape === 'wide', W = WIDE ? 1920 : 1080, H = WIDE ? 1080 : 1920;
 for (const e of [document.documentElement, document.body, root]) { e.style.width = W + 'px'; e.style.height = H + 'px'; }
 root.dataset.width = W; root.dataset.height = H;
-root.innerHTML = ''; root.className = (D.lang === 'hi' ? 'hi ' : '') + (WIDE ? 'wide ' : '') + STYLE;
+root.innerHTML = ''; root.className = (D.lang === 'hi' ? 'hi ' : '') + (WIDE ? 'wide ' : '') + (D.style === 'pictures' ? 'stories ' : '') + STYLE;
 if (DRAWN[D.style]) {   // one drawn sheet instead of slides: the timeline only tells it what time it is
   const draw = Drawn(D, root, W, H), clock = {now: 0, set t(v) { this.now = v; draw(v); }, get t() { return this.now; }};
   tl.to(clock, {t: END, duration: END, ease: 'none'}, 0); draw(0); return;
@@ -335,7 +338,7 @@ el(bg, 'vig');
 
 bars = el(root, 'bars', D.scenes.map(() => '<i><b></b></i>').join(''));
 if (D.brand.logo) el(root, 'brandchip', `<img src="${esc(D.brand.logo)}" alt="">`);
-else if (D.brand.name && D.brand.name !== 'Your brand') el(root, 'brandchip', esc(D.brand.name));
+else if (D.brand.name && D.brand.name !== 'Your brand') el(root, 'brandchip text', esc(D.brand.name));
 
 function title(box, text, at, top, size, cls = 'title', lines = 3) {
   const words = String(text).split(/\s+/).filter(Boolean), n = [...text].length;
@@ -454,7 +457,7 @@ const V = {
   },
   cta(box, s, at, len) {
     headline(box, s, at, 270);   // a picture chosen for the closing replaces the logo
-    const named = D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand');
+    const named = D.endlogo !== false && (D.brand.logo || (D.brand.name && D.brand.name !== 'Your brand'));
     if (!s.pic && named) rise(el(box, 'logo', D.brand.logo ? `<img src="${esc(D.brand.logo)}" alt="">` : esc(D.brand.name)), at+.35);
     else if (!s.pic) tile(box, s.icon, at, len, 680);
     const y = 1170;
@@ -475,12 +478,23 @@ const V = {
 
 // scenes, transitions and captions
 const layouts = WIDE ? wideLayouts(title, mark) : V;
+// picture story: the photo fills the screen and drifts slowly, alternating in and out, side to side
+const STORY = D.style === 'pictures';
+function story(box, s, src, at, len, i) {
+  const img = document.createElement('img'); img.className = 'photo'; img.src = src; box.append(img); el(box, 'shade');
+  const out = i % 2, x = i % 4 < 2 ? 25 : 75;
+  tl.fromTo(img, {scale:out ? 1.18 : 1.04, objectPosition:x + '% 50%'}, {scale:out ? 1.04 : 1.18, objectPosition:(100 - x) + '% 50%', duration:len, ease:'none'}, at);
+  if (s.type === 'cta') layouts.cta(box, {...s, pic:''}, at, len);
+  else title(box, s.title, at, WIDE ? 90 : 240);
+}
 const WIPE = STYLE === 'calm' ? .35 : .5;
 D.scenes.forEach((s, i) => {
   const at = s.start, next = D.scenes[i+1]?.start ?? END, len = next - at;
-  const box = el(root, s.type === 'photo' && !s.card && !s.bare ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
+  const src = s.type === 'photo' ? s.photo : s.pic;
+  const full = STORY && src && !s.bare && (['hook', 'point', 'cta'].includes(s.type) || (s.type === 'photo' && !s.focus));
+  const box = el(root, full || (s.type === 'photo' && !s.card && !s.bare) ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
   tl.set(box, {visibility:'visible'}, at); if (i < D.scenes.length-1) tl.set(box, {visibility:'hidden'}, next + .03);
-  (layouts[s.type] || layouts.point)(inner, s, at, len);
+  if (full) story(inner, s, src, at, len, i); else (layouts[s.type] || layouts.point)(inner, s, at, len);
   tl.fromTo(inner, {scale:1}, {scale:WIDE ? 1 + (MOVE.zoom - 1) * .4 : MOVE.zoom, duration:len, ease:'none'}, at);
   const kind = ['slide', 'zoom'].includes(D.transition) ? D.transition : 'fade';
   if (i < D.scenes.length-1) tl.to(box, {autoAlpha:0, duration:.22, ease:'power2.in', ...{slide:{x:-300}, zoom:{scale:1.45}, fade:{}}[kind]}, next - .2);
@@ -497,7 +511,7 @@ D.scenes.forEach((s, i) => {
   tl.fromTo(bars.children[i].firstChild, {scaleX:0}, {scaleX:1, duration:len, ease:'none'}, at);
 });
 const caps = el(root, 'caps');
-D.scenes.forEach((s, i) => {
+if (D.captions !== false) D.scenes.forEach((s, i) => {
   const groups = [...new Set((s.words || []).map(w => w.g))], next = D.scenes[i+1]?.start ?? END;
   groups.forEach((g, j) => {
     const ws = s.words.filter(w => w.g === g), first = s.start + (j ? ws[0].t : .1);

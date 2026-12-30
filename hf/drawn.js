@@ -188,9 +188,10 @@ return function mount(D, root, W, H) {
     if (!across) T.deco?.(api, s, i);   // nothing may sit on top of a full-width screenshot
   });
   // the title block, seen when the camera pulls back at the end
-  const logo = D.brand.logo ? image(D.brand.logo, root) : null;
-  panel(n); ZONE = END_AT; T.window?.(api, OUT); box(80, 250, 840, 650, OUT + .15, .5, {w: 8}); line([[80, 650], [920, 650]], OUT + .4, .3); text(D.name, 500, 420, 96, OUT + .25, {maxW: 760, lines: 3});
-  text(D.brand.name, 500, logo ? 0 : 780, logo ? 1 : 96, OUT + .4, {maxW: 760, a: logo ? 0 : 1});
+  const sign = D.endlogo !== false;   // the business name or logo on this last card
+  const logo = sign && D.brand.logo ? image(D.brand.logo, root) : null;
+  panel(n); ZONE = END_AT; T.window?.(api, OUT); box(80, 250, 840, 650, OUT + .15, .5, {w: 8}); if (sign) line([[80, 650], [920, 650]], OUT + .4, .3); text(D.name, 500, sign ? 420 : 570, 96, OUT + .25, {maxW: 760, lines: 3});
+  if (sign) text(D.brand.name, 500, logo ? 0 : 780, logo ? 1 : 96, OUT + .4, {maxW: 760, a: logo ? 0 : 1});
   if (logo) custom(OUT + .4, () => { if (!logo.complete || !logo.naturalWidth) return; const k = Math.min(560 / logo.naturalWidth, 180 / logo.naturalHeight), w = logo.naturalWidth * k, h = logo.naturalHeight * k;
     const dark = [1, 3, 5].reduce((a, i, k) => a + parseInt(T.sheet.slice(i, i + 2), 16) * [.3, .59, .11][k], 0) < 128;
     if (D.logo === 'white' && dark) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(logo, 0, 0, w, h); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); g.drawImage(c, 500 - w / 2, 775 - h / 2); }
@@ -277,6 +278,7 @@ return function mount(D, root, W, H) {
 
   /* ----- subtitles, lettered as the words are spoken ----- */
   function note(t) {
+    if (D.captions === false) return;
     let i = n - 1; while (i > 0 && t < S[i].start) i--;
     const s = S[i], local = t - s.start, fade = 1 - clamp((t - OUT) / .35); if (fade <= 0 || !s.words?.length) return;
     const C = T.cap, left = C.align === 'left';
