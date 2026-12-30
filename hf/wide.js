@@ -1,6 +1,6 @@
 // Widescreen (16:9) layouts for YouTube: text beside the visual, screenshots in a browser window, calm movement.
-// Loaded by template.html, which supplies el, esc, icon, enter, zoomTo, squeeze and the timeline.
-function wideLayouts(title) {
+// Loaded by template.html, which supplies el, esc, icon, enter, zoomTo, squeeze and the timeline (and passes in title and mark).
+function wideLayouts(title, mark) {
   const lift = (e, at, from = {}) => enter(e, {autoAlpha:0, y:50, ...from}, {autoAlpha:1, x:0, y:0, duration:.6, ease:'power3.out'}, at);
   const size = (s, short, long) => [...String(s.title)].length <= 28 ? short : long;
   const head = (parent, s, at, px) => title(parent, s.title, at, null, px || size(s, 84, 68), 'wt');
@@ -11,7 +11,7 @@ function wideLayouts(title) {
     enter(el(text, 'kicker'), {scaleX:0}, {scaleX:1, duration:.6, ease:'expo.out'}, at + .4);
     return el(w, 'vis');
   }
-  const badge = (vis, name, at) => enter(el(vis, 'disc', `<div>${icon(name, '#ffffff', mix(B,'#000000',.15))}</div>`), {autoAlpha:0, scale:.85}, {autoAlpha:1, scale:1, duration:.6, ease:'power3.out'}, at + .25);
+  const badge = (vis, name, at) => mark(vis, name, at, 'position:relative');
   const picture = (vis, src, at, bare) => lift(el(vis, bare ? 'wpic bare' : 'wpic', `<img src="${esc(src)}" alt="">`), at + .25);
   const browser = (parent, inner, style) => el(parent, 'bw', `<div class="bwbar"><u></u><u></u><u></u><em></em></div>${inner}`, style);
   // a scene with text of its own can carry a picture too
@@ -34,8 +34,8 @@ function wideLayouts(title) {
   }
 
   return {
-    hook(box, s, at) { const v = split(box, s, at, '', size(s, 108, 82)); s.pic ? picture(v, s.pic, at, s.bare) : badge(v, s.icon, at); },
-    point(box, s, at) { const v = split(box, s, at, points++ % 2 ? 'flip' : ''); s.pic ? picture(v, s.pic, at, s.bare) : badge(v, s.icon, at); },
+    hook(box, s, at) { const v = split(box, s, at, '', size(s, 108, 82)); s.pic ? picture(v, s.pic, at, s.bare) : s.shapes?.length ? sketch(v, s, at, 'position:relative;width:740px') : badge(v, s.icon, at); },
+    point(box, s, at) { const v = split(box, s, at, points++ % 2 ? 'flip' : ''); s.pic ? picture(v, s.pic, at, s.bare) : s.shapes?.length ? sketch(v, s, at, 'position:relative;width:740px') : badge(v, s.icon, at); },
     list(box, s, at) {
       const v = split(box, s, at); own(v.parentNode.firstChild, s, at, 'side');
       const list = el(v, 'wlist'), rows = s.items.slice(0,4), step = Math.min(1, Math.max(.3, (s.voice - 1.2) / rows.length));
@@ -80,7 +80,7 @@ function wideLayouts(title) {
       if (s.card && !s.bare && !s.focus && /\.jpe?g($|\?)/i.test(s.photo)) {
         box.parentNode.classList.add('onphoto');
         const img = document.createElement('img'); img.className = 'photo'; img.src = s.photo; box.append(img); el(box, 'shade');
-        tl.fromTo(img, {scale:1.02}, {scale:STYLE === 'minimal' ? 1.06 : 1.12, duration:len, ease:'none'}, at);
+        if (STYLE !== 'calm') tl.fromTo(img, {scale:1.02}, {scale:1.12, duration:len, ease:'none'}, at);
         head(box, s, at, 72).classList.add('lower');
       } else if (s.card && !(s.bare && !s.focus)) screenshot(box, s, at, len);
       else { const v = split(box, s, at); lift(el(v, s.bare ? 'wtall bare' : 'wtall', `<img src="${esc(s.photo)}" alt="">`), at+.25); }
@@ -94,6 +94,7 @@ function wideLayouts(title) {
       if (s.big) {
         const c = el(w, 'wcta', `<b>${esc(s.big)}</b>`), b = c.firstChild, press = at + Math.min(len-.9, 2.1);
         lift(c, at+.7);
+        if (STYLE === 'calm') { if (D.brand.site) lift(el(w, 'wsite', esc(D.brand.site)), at+1.1); return; }   // a still button
         const cur = el(c, 'wcursor', arrow, 'left:58%;top:55%');
         tl.fromTo(cur, {x:240, y:120, autoAlpha:0}, {x:0, y:0, autoAlpha:1, duration:.8, ease:'power3.inOut'}, press-.8);
         tl.to(b, {scale:.95, duration:.1, yoyo:true, repeat:1}, press); tl.to(cur, {scale:.85, duration:.1, yoyo:true, repeat:1}, press);

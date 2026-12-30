@@ -9,7 +9,10 @@ from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, 
 PORT = 8765
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
-LOOKS = {"background": ("brand", "navy", "light", "sky", "photo"), "style": ("smooth", "energetic", "minimal"), "transition": ("slide", "zoom", "fade"),
+# the looks drawn on one sheet (hf/looks.js); the rest are slides
+DRAWN = ("blueprint", "sketchnote", "ipad-sketch", "stick-explainer", "halftone-dossier", "hardcore-info", "living-screencast",
+         "hologram-hud", "firefly-pointillism", "isometric-picture-book")
+LOOKS = {"background": ("paper", "blueprint", "brand", "navy", "light", "sky", "photo"), "style": ("calm", "smooth", "energetic", *DRAWN), "effect": ("lamp", "tools", "unroll", "wear", "none"), "transition": ("fade", "slide", "zoom"),
          "shape": ("reel", "wide"), "logo": ("clear", "auto", "card", "white")}  # first is the default
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
@@ -20,7 +23,7 @@ def folder(pid):
     return DATA / pid
 
 
-PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
+PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/sketch.js": "hf/sketch.js", "/looks.js": "hf/looks.js", "/drawn.js": "hf/drawn.js", "/fonts/Kalam-Regular.ttf": "hf/fonts/Kalam-Regular.ttf", "/fonts/Kalam-Bold.ttf": "hf/fonts/Kalam-Bold.ttf", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
 
 
 def photos(d): return sorted((p for p in d.glob("photo-*.*")), key=lambda p: int(p.stem.split("-")[1]))
@@ -53,10 +56,32 @@ def brand():
                                                      "backdrop": f"/brand/{s['brand']['backdrop']}" if s["brand"].get("backdrop") else ""}}
 
 
+def drawing(shapes):
+    """A scene's drawing, with anything the renderer couldn't place taken out."""
+    out = []
+    for a in shapes if isinstance(shapes, list) else []:
+        if len(out) == 14 or not isinstance(a, dict) or a.get("kind") not in writer.SHAPES: continue
+        try: x, y, w, h = (int(a.get(k) or 0) for k in ("x", "y", "w", "h"))
+        except (TypeError, ValueError): continue
+        x, y, w = (min(100, max(0, v)) for v in (x, y, w)); h = min(270 if a["kind"] == "door" else 100, max(0, h))
+        if a["kind"] in ("box", "circle", "stairs", "text"): w, h = max(4, min(w, 100 - x)), max(4, min(h, 100 - y))
+        out.append({"kind": a["kind"], "x": x, "y": y, "w": w, "h": h, "tone": a.get("tone") if a.get("tone") in writer.TONES else "plain",
+                    **{k: str(a.get(k) or "").strip()[:n] for k, n in (("label", 24), ("note", 24), ("cue", 40))}})
+    return out
+
+
+def art(a):
+    """The hand-drawn picture chosen for a scene in the drawn looks."""
+    a = a if isinstance(a, dict) else {}
+    labels = a.get("labels") if isinstance(a.get("labels"), list) else []
+    return {"piece": a.get("piece") if a.get("piece") in writer.PIECES else "none", "labels": [str(x).strip()[:44] for x in labels[:4]],
+            "cue": str(a.get("cue") or "").strip()[:40], "stamp": str(a.get("stamp") or "").strip()[:14]}
+
+
 def clean(p, d):
     """Turn whatever the editor sent into a script the renderer can always draw."""
     if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
-    voice = p.get("voice") if video.VOICES.get(p.get("voice"), ("",))[0] == p["lang"] else next(v for v, x in video.VOICES.items() if x[0] == p["lang"])
+    voice = p.get("voice") if video.voices().get(p.get("voice"), ("",))[0] == p["lang"] else next(v for v, x in video.voices().items() if x[0] == p["lang"])
     names = [x.name for x in photos(d)]; scenes = []
     wide = p.get("shape") == "wide"; most, letters = (32, 3600) if wide else (14, 1600)
     if not 2 <= len(p.get("scenes") or []) <= most: raise UserError(f"This video needs between 2 and {most} scenes.")
@@ -84,7 +109,7 @@ def clean(p, d):
         mark = "oval" if s.get("mark") == "oval" else "box"
         zoom = min(4.0, max(0.0, float(s.get("zoom") or 0)))
         if not video.END.search(say): say += "।" if p["lang"] == "hi" else "."
-        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom})
+        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom, "shapes": drawing(s.get("shapes")) if t in ("hook", "point") else [], "art": art(s.get("art") if t in ("hook", "point") else None)})
     if sum(len(s["say"]) for s in scenes) > letters: raise UserError(f"The voiceover is too long. Keep this video under about {'4 minutes' if wide else '90 seconds'}.")
     return {**brand(), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
             **{k: p.get(k) if p.get(k) in v else v[0] for k, v in LOOKS.items()}}
@@ -109,7 +134,7 @@ def illustrate(d, scenes, limit=3):
     """Add free pictures to the scenes that ask for one. Returns what was added, for the editor to show."""
     added, used, stop = [], {}, time.time() + 30
     for i, s in enumerate(scenes, 1):
-        if s["type"] not in ("hook", "point") or not s.get("picture") or time.time() > stop: continue
+        if s["type"] not in ("hook", "point") or s.get("shapes") or not s.get("picture") or time.time() > stop: continue
         try:
             hit = pictures.best(s["picture"])
             if not hit: continue
@@ -120,6 +145,27 @@ def illustrate(d, scenes, limit=3):
             s["pic"] = used[hit["url"]]
         except UserError: break  # pictures are a bonus, never a reason to lose the script
     return added
+
+
+def looked_at(files, ours, near, names):
+    """What Claude is shown. Fewer pictures are sent larger, so small labels on a screenshot stay readable."""
+    seen, total, edge = [], 0, 1568 if len(files) <= 12 else 1100
+    for x in files:
+        data = pictures.small(x, edge); total += len(data or b"")
+        if total > 18_000_000: break   # the most one request can safely carry
+        seen.append({"ours": x.name in ours, "name": str(names.get(x.name) or "")[:80], "near": near.get(x.name, ""), "data": data})
+    return seen
+
+
+def picture_notes(out, seen, ours, names):
+    """Tell staff what happened to their screenshots, and which steps still need one."""
+    shown = {s["photo"] for s in out["scenes"] if s["type"] == "photo"} | {s.get("pic") for s in out["scenes"] if s["type"] != "photo"}
+    why = {p["n"]: p["why"] for p in out.get("pictures") or []}
+    mine = [n for n, x in enumerate(seen, 1) if x["ours"]]
+    notes = [f"Used {sum(n in shown for n in mine)} of your {len(mine)} pictures."] if mine else []
+    notes += [f"Left out {seen[n - 1]['name'] or f'picture {n}'}: {why.get(n) or 'not needed for this script'}" for n in mine if n not in shown][:8]
+    if seen and out.get("missing"): notes.append("No picture yet for: " + "; ".join(out["missing"][:6]))
+    return notes
 
 
 def run(pid, project, d):
@@ -150,7 +196,7 @@ def state():
     for f in sorted(DATA.glob("*/done.json"), key=lambda f: -f.stat().st_mtime)[:12]: done.append({"id": f.parent.name, **json.loads(f.read_text(encoding="utf-8"))})
     s = settings()
     return {"stale": code() != STARTED, "login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": usage(), "settings": s, "look": brand(), "models": list(MODELS),
-            "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.VOICES.items()], "icons": sorted(writer.ICONS), "recent": done}
+            "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.voices().items()], "chirp": {"on": bool(key(video.CHIRP_KEY)), "limit": video.CHIRP_STOP}, "icons": sorted(writer.ICONS), "recent": done}
 
 
 def post(path, q, body):
@@ -168,6 +214,8 @@ def post(path, q, body):
         d = folder(p.get("id")); text, title, cut = str(p.get("text") or "").strip(), "", False
         if p.get("kind") not in writer.KIND or p.get("lang") not in ("en", "hi"): raise UserError("Choose a video type and language.")
         near, notes = {}, []
+        ours = {x.name for x in photos(d)}   # anything here now was uploaded; the link's pictures come after
+        names = p.get("names") if isinstance(p.get("names"), dict) else {}
         link = str(p.get("url") or "").strip()
         if link:
             if not key("ANTHROPIC_API_KEY"): raise UserError("Claude isn't connected yet. Add your Claude API key, or start with a blank script.")
@@ -181,14 +229,20 @@ def post(path, q, body):
             except UserError as e:
                 if not text: raise
                 notes.append(f"The link could not be read, so only your text was used. {e}")
-        if len(text) < 40: raise UserError("Paste a link, or at least a few sentences of text.")
+        topic = not link and not ours and len(text) < 400
+        if not link and not ours and len(text) < 10: raise UserError("Paste a link, some text or screenshots, or type a topic.")
         cut = cut or len(text) > pages.LIMIT
         shape = "wide" if p.get("shape") == "wide" else "reel"
-        seen = photos(d)[:20]   # each picture Claude looks at adds to the cost
+        seen = looked_at(photos(d)[:40], ours, near, names)   # each picture Claude looks at adds to the cost
         if len(photos(d)) > len(seen): notes.append(f"Claude looked at the first {len(seen)} pictures. Choose any of the others yourself.")
-        out = writer.write(text[:pages.LIMIT], title, p["kind"], p["lang"], min(200 if shape == "wide" else 75, max(15, int(p.get("seconds") or 30))), shape, str(p.get("note") or "")[:500],
-                           [{"near": near.get(x.name, ""), "data": pictures.small(x)} for x in seen])
+        seconds = min(200 if shape == "wide" else 75, max(15, int(p.get("seconds") or 30)))
+        if topic:
+            notes.append("You gave only a topic, so Claude added details from its own knowledge. Check every figure before publishing.")
+            if seconds < 45: notes.append("Choose 45s or 60s next time: a topic like this has more to say than a short video can hold.")
+        source = text[:pages.LIMIT] or "No text was given. The uploaded screenshots are the source."
+        out = writer.write(source, title, p["kind"], p["lang"], seconds, shape, str(p.get("note") or "")[:500], seen, topic)
         out["scenes"] = [fit(s, len(photos(d)), i)[0] for i, s in enumerate(out["scenes"], 1)]
+        notes += picture_notes(out, seen, ours, names)
         found = []
         if p.get("find_picture"): found = illustrate(d, out["scenes"])
         return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)],

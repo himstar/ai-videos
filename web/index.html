@@ -24,7 +24,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 button.go,a.dl{background:var(--inv);color:var(--invfg);border:1px solid var(--inv);border-radius:6px;font-weight:500}
 button.go:hover:not(:disabled){background:var(--inv);border-color:var(--inv);opacity:.85}
 button.x{height:28px;min-width:28px;padding:0 8px;font-size:12px;color:var(--mut)}
-.wide{width:100%;height:40px}
+button.wide{width:100%;height:40px}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 input:not([type=radio],[type=checkbox],[type=color]),textarea,select{width:100%;min-height:36px;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
 input:not([type=radio],[type=checkbox],[type=color]):hover,textarea:hover,select:hover{border-color:var(--line2)}
@@ -59,7 +59,7 @@ fieldset{border:0}legend{font-weight:500;font-size:13px;color:var(--mut);margin-
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .bar{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:6px}.bar i{display:block;height:100%;width:0;background:var(--fg);transition:width .4s}
 ul.check{padding-left:18px;margin-top:4px}
-.recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.recent{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
 .clip{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
 .clip video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#05070f;display:block}
 .clip div{padding:10px 12px;border-top:1px solid var(--line)}.clip a{color:var(--fg);font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -98,10 +98,10 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
     <div class="panel stack">
       <label class="f">Page link<input id="url" type="url" placeholder="https://yoursite.com/article"></label>
       <div class="or">or</div>
-      <label class="f">Paste the text<textarea id="text" rows="6" placeholder="Paste your article, offer or steps"></textarea></label>
-      <details><summary>Photos and extra instructions</summary><div class="stack">
+      <label class="f">Paste the text, or just type a topic<textarea id="text" rows="6" placeholder="An article, offer or steps. Or a topic, such as: How to plan a good home in 540 sq ft"></textarea></label>
+      <details><summary>Screenshots, photos and extra instructions</summary><div class="stack">
         <label class="f">Anything Claude should know?<input id="note" maxlength="500" placeholder="Focus on the monsoon offer"></label>
-        <label class="f">Your pictures, as many as you like<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+        <label class="f">Screenshots or pictures. Add them all, and Claude picks the ones that fit<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
         <div id="mine" class="chosen"></div>
         <label><input type="checkbox" id="pagePhoto" checked>Use the pictures from the page link</label>
         <label><input type="checkbox" id="findPic" checked>Find free pictures for scenes that need one</label>
@@ -137,11 +137,12 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
         <label class="f">Format<select id="shape"><option value="reel">Reel 9:16</option><option value="wide">YouTube 16:9</option></select></label>
         <label class="f">Logo<select id="logo"><option value="clear">As uploaded, no background</option><option value="auto">White behind it if hard to see</option><option value="card">White background</option><option value="white">All white, no background</option></select></label>
       </div>
-      <label class="f">Background<select id="background"><option value="brand">Dark, your brand colours</option><option value="navy">Cyberin Navy</option><option value="light">Cyberin Light</option><option value="sky">Cyberin Sky</option><option value="photo">Your own photo</option></select></label>
+      <label class="f">Background<select id="background"><option value="paper">Paper, still</option><option value="blueprint">Blueprint, still</option><option value="brand">Dark, your brand colours</option><option value="navy">Cyberin Navy</option><option value="light">Cyberin Light</option><option value="sky">Cyberin Sky</option><option value="photo">Your own photo</option></select></label>
       <div class="two">
-        <label class="f">Animation style<select id="style"><option value="smooth">Smooth</option><option value="energetic">Energetic</option><option value="minimal">Minimal</option></select></label>
+        <label class="f">Animation style<select id="style"><option value="calm">Calm</option><option value="smooth">Smooth</option><option value="energetic">Energetic</option><optgroup label="Drawn styles" id="drawnStyles"><option value="blueprint">Blueprint</option><option value="sketchnote">Sketchnote</option><option value="ipad-sketch">Tablet sketch</option><option value="stick-explainer">Stick figures</option><option value="halftone-dossier">Halftone dossier</option><option value="hardcore-info">Line-art cutaway</option><option value="living-screencast">Screencast with mascot</option><option value="hologram-hud">Hologram HUD</option><option value="firefly-pointillism">Firefly dots</option><option value="isometric-picture-book">Isometric scene</option></optgroup></select></label>
         <label class="f">Scene transition<select id="transition"><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="fade">Fade</option></select></label>
       </div>
+      <label class="f" id="effectBox" hidden>Drawing effect<select id="effect"><option value="lamp">Lamp light</option><option value="tools">Drafting tools</option><option value="unroll">Unrolling sheet</option><option value="wear">Paper wear</option><option value="none">None</option></select></label>
       <label class="f">Voice<select id="voice"></select></label>
       <div id="checks" class="note" hidden><b>Check before publishing</b><ul class="check" id="checkList"></ul></div>
       <label><input type="checkbox" id="ok">I've read the script and checked the facts</label>
@@ -182,7 +183,7 @@ async function api(path,body,raw){
   const j=await r.json();if(!r.ok)throw Error(r.status===404&&j.error==='Not found.'?'Reel Maker needs a restart. Close its window, start it again, then reload this page.':j.error);return j}
 const fail=e=>{$('alert').textContent=e.message;$('alert').hidden=false;$('alert').scrollIntoView({block:'center'})},calm=()=>$('alert').hidden=true;
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
-function show(s){S=s;$('out').hidden=!s.login;const u=s.usage;$('spent').textContent=`$${(u.claude_usd+u.voice_usd).toFixed(2)} of $${s.settings.monthly_cap_usd.toFixed(2)} this month`;
+function show(s){S=s;$('out').hidden=!s.login;const u=s.usage;$('spent').textContent=`$${(u.claude_usd+u.voice_usd).toFixed(2)} of $${s.settings.monthly_cap_usd.toFixed(2)} this month`+(s.chirp.on?` · Chirp ${(u.chirp_chars||0).toLocaleString('en-IN')} of ${s.chirp.limit.toLocaleString('en-IN')} free characters`:'');
   $('meter').style.width=Math.min(100,(u.claude_usd+u.voice_usd)/(s.settings.monthly_cap_usd||1)*100)+'%';
   $('old').hidden=s.stale===false;$('noclaude').hidden=s.claude;$('write').disabled=!s.claude;$('recentBox').hidden=!s.recent.length;
   $('recent').replaceChildren(...s.recent.map(r=>el('div',{className:'clip'+(r.shape==='wide'?' wide':'')},el('video',{src:`/files/${r.id}/video.mp4#t=1.5`,controls:true,preload:'metadata'}),el('div',{},el('a',{href:`/files/${r.id}/video.mp4?name=${encodeURIComponent(r.name)}`,textContent:r.name,title:'Download'}),el('span',{className:'soft small',textContent:`${r.kind[0].toUpperCase()+r.kind.slice(1)} · ${r.lang==='hi'?'Hindi':'English'} · ${r.shape==='wide'?'YouTube':'Reel'} · ${Math.round(r.seconds)} sec`})))))}
@@ -196,7 +197,7 @@ function fitFrame(){const wide=$('shape').value==='wide',box=document.querySelec
   const shown=box.clientWidth||(wide?480:270);box.style.height=Math.round(shown*h/w)+'px';
   f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${shown/w})`}
 addEventListener('resize',fitFrame);
-async function begin(){const{id}=await api('/api/project',{});const p={id,photos:[],cards:[],bares:[]};for(const{file}of mine)keep(p,await api('/api/photo?id='+id,file,true));return p}
+async function begin(){const{id}=await api('/api/project',{});const p={id,photos:[],cards:[],bares:[],names:{}};for(const{file}of mine){const a=await api('/api/photo?id='+id,file,true);keep(p,a);p.names[a.photo]=file.name}return p}
 let mine=[];
 function listMine(){$('mine').replaceChildren(...mine.map(m=>el('div',{className:'thumb'},el('img',{src:m.src,alt:m.file.name,title:m.file.name}),
   el('button',{type:'button',className:'x',textContent:'Remove',onclick:()=>{URL.revokeObjectURL(m.src);mine=mine.filter(x=>x!==m);listMine()}}))),
@@ -206,10 +207,10 @@ $('files').onchange=()=>{for(const file of $('files').files)if(!mine.some(m=>m.f
 // note a picture the server has added to this video
 function keep(p,a){p.photos[a.count-1]=a.photo;if(a.card&&!p.cards.includes(a.photo))p.cards.push(a.photo);if(a.bare&&!p.bares.includes(a.photo))p.bares.push(a.photo)}
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;calm();
-  if(!$('url').value.trim()&&!$('text').value.trim())return fail(Error('Paste a link or some text first.'));
+  if(!$('url').value.trim()&&!$('text').value.trim()&&!mine.length)return fail(Error('Paste a link, some text or screenshots, or type a topic.'));
   busy=true;$('write').disabled=true;const b=Date.now(),tick=setInterval(()=>$('writing').textContent=`Claude is reading and writing… ${Math.round((Date.now()-b)/1000)} sec`,500);
   try{const p=await begin(),k=pick('kind'),l=pick('lang'),f=pick('shape');
-    const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked});
+    const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,names:p.names,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked&&!isDrawn(saved('look'))});
     open_({...r,id:p.id,kind:k,lang:l,shape:f});forgetMine();refresh()}
   catch(x){fail(x)}finally{clearInterval(tick);$('writing').textContent='';busy=false;$('write').disabled=!S.claude}};
 $('blank').onclick=async()=>{calm();try{const p=await begin(),hi=pick('lang')==='hi',s=(type,title,say,icon,big='')=>({type,title,say,icon,big,items:[],tap:0,photo:0});
@@ -219,9 +220,10 @@ function forgetMine(){mine.forEach(m=>URL.revokeObjectURL(m.src));mine=[];listMi
 function info(lines){$('info').replaceChildren(...lines.map(t=>el('div',{textContent:t})));$('info').hidden=!lines.length}
 function open_(p){P=p;sel=0;P.cards=P.cards||[];P.bares=P.bares||[];$('picQ').value=p.scenes.find(s=>s.picture)?.picture||'';$('picGrid').replaceChildren();$('picMsg').textContent='';
   info([...(p.notes||[]),...(p.found||[]).map(f=>`Added "${f.title}" from Wikimedia Commons (${f.licence}) to scene ${f.scene}.${f.trademark?' It is a trademark, so use it only to talk about that product.':''}`)]);$('start').hidden=true;$('editor').hidden=false;$('name').textContent=p.name;$('cut').hidden=!p.cut;$('ok').checked=false;$('make').disabled=true;$('done').hidden=$('prog').hidden=true;
-  $('vid').hidden=true;$('prev').hidden=false;$('background').value=saved('bg')||'brand';if($('background').value==='photo'&&!S.look.brand.backdrop)$('background').value='brand';$('logo').value=saved('logo')||'clear';
-  $('shape').value=p.shape||'reel';$('style').value='smooth';$('transition').value=p.shape==='wide'?'fade':'slide';fitFrame();$('voice').replaceChildren(...S.voices.filter(v=>v.lang===p.lang).map(v=>el('option',{value:v.id,textContent:v.label})));
-  $('voice').value={en:{tutorial:'en-in-commercial-10'},hi:{ad:'Sulafat'}}[p.lang][p.kind]||{en:'en-in-commercial-7',hi:'Kore'}[p.lang];
+  $('vid').hidden=true;$('prev').hidden=false;$('background').value=saved('bg2')||'paper';if($('background').value==='photo'&&!S.look.brand.backdrop)$('background').value='paper';$('logo').value=saved('logo')||'clear';
+  $('shape').value=p.shape||'reel';$('style').value=isDrawn(saved('look'))?saved('look'):'calm';$('effect').value=saved('effect')||'lamp';$('transition').value='fade';lookFields();fitFrame();$('voice').replaceChildren(...S.voices.filter(v=>v.lang===p.lang).map(v=>el('option',{value:v.id,textContent:v.label})));
+  const usual={en:{tutorial:['en-IN-Chirp3-HD-Aoede','en-in-commercial-10']},hi:{ad:['hi-IN-Chirp3-HD-Sulafat','Sulafat']}}[p.lang][p.kind]||{en:['en-IN-Chirp3-HD-Charon','en-in-commercial-7'],hi:['hi-IN-Chirp3-HD-Kore','Kore']}[p.lang];
+  $('voice').value=[saved('voice-'+p.lang),...usual].find(id=>S.voices.some(v=>v.lang===p.lang&&v.id===id));
   $('checks').hidden=!p.check.length;$('checkList').replaceChildren(...p.check.map(c=>el('li',{textContent:c})));
   $('capBox').hidden=!p.caption;
   $('caption').value=[p.caption,p.hashtags.map(h=>'#'+h.replace(/[#\s]/g,'')).join(' ')].filter(Boolean).join('\n\n');draw();fitFrame();scrollTo(0,0)}
@@ -242,6 +244,12 @@ function draw(){
     if(F.items)extra.append(field(F.items,el('textarea',{value:s.items.join('\n'),rows:Math.max(2,s.items.length),oninput:on('items',v=>v.split('\n').map(x=>x.trim()).filter(Boolean))})));
     if(F.tap)extra.append(field('Item to press (number)',el('input',{type:'number',min:1,max:5,value:s.tap+1,oninput:on('tap',v=>Math.max(0,v-1))})));
     if(extra.children.length)card.append(extra);
+    if(['hook','point'].includes(s.type)&&s.shapes?.length&&!picNo(s)){
+      const named=s.shapes.filter(a=>a.label||a.note);
+      card.append(field('Words in the drawing, one per line (name | detail)',el('textarea',{value:named.map(a=>a.note?`${a.label} | ${a.note}`:a.label).join('\n'),rows:Math.min(8,Math.max(2,named.length)),
+        oninput:e=>{e.target.value.split('\n').forEach((line,n)=>{if(named[n]){const[label,note='']=line.split('|');named[n].label=label.trim();named[n].note=note.trim()}});changed(i)}})),
+        el('button',{type:'button',className:'x',textContent:'Remove drawing',onclick:()=>{s.shapes=[];draw();changed(i)}}))}
+    if(isDrawn($('style').value)&&['hook','point'].includes(s.type)&&!s.shapes?.length&&!picNo(s))card.append(artFields(s,i));
     card.append(pictureRow(s,i));
     if(s.type==='photo'&&url(s.photo))card.append(spotPicker(s,i));
     card.addEventListener('focusin',()=>{if(sel!==i){sel=i;[...$('scenes').children].forEach((c,n)=>c.classList.toggle('on',n===i));preview()}});return card}));preview()}
@@ -319,23 +327,35 @@ function changed(i){sel=i;$('ok').checked=false;$('make').disabled=true;if(!busy
 function preview(lead){
   const n=P.scenes.reduce((a,s)=>a+s.say.length,0);$('len').textContent=`Scene ${sel+1} preview. Full video: about ${Math.round(n/(P.lang==='hi'?12.5:14)+P.scenes.length*.5)} sec`;
   const need={compare:2,stat:1,message:1};
-  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:s.type==='photo'?'':url(s.pic),bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
+  const d={...S.look,lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,style:$('style').value,effect:$('effect').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:s.type==='photo'?'':url(s.pic),bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
   $('prev').contentWindow.postMessage({preview:1,index:sel,lead:lead===true,data:d},location.origin)}
 // a new style or transition is easiest to judge across a scene change, so show the move into scene 2 or later
 function restyle(){if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}
   if(!sel&&P.scenes.length>1){sel=1;[...$('scenes').children].forEach((c,n)=>c.classList.toggle('on',n===sel))}preview(true)}
-$('style').onchange=$('transition').onchange=restyle;
+$('transition').onchange=restyle;
+// a drawn style is one sheet with its own background and camera, and a picture per explanation; Blueprint also has effects
+function isDrawn(v){return [...$('drawnStyles').children].some(o=>o.value===v)}
+function lookFields(){const v=$('style').value;$('effectBox').hidden=v!=='blueprint';$('background').disabled=$('transition').disabled=isDrawn(v)}
+$('style').onchange=()=>{remember('look',$('style').value);lookFields();draw();restyle()};
+$('effect').onchange=()=>{remember('effect',$('effect').value);again()};
+const PIECES={none:'Icon',browser:'Website window',server:'Data between two places',lock:'Padlock',flow:'Steps with arrows',numbers:'Big numbers',calendar:'Calendar',shop:'Shop',signpost:'Signpost',road:'Route',stopwatch:'Stopwatch',clutter:'Too many things'};
+function artFields(s,i){const a=s.art||(s.art={piece:'none',labels:[],cue:'',stamp:''}),box=el('div',{});
+  box.append(field('Drawing',el('select',{onchange:e=>{a.piece=e.target.value;changed(i)}},...Object.entries(PIECES).map(([k,v])=>el('option',{value:k,textContent:v,selected:k===a.piece||(k==='none'&&a.piece==='icon')})))),
+    field('Words in the picture, one per line',el('textarea',{value:a.labels.join('\n'),rows:Math.max(2,a.labels.length),oninput:e=>{a.labels=e.target.value.split('\n').slice(0,4);changed(i)}})),
+    field('Red stamp (optional)',el('input',{value:a.stamp||'',maxLength:14,oninput:e=>{a.stamp=e.target.value;changed(i)}})));
+  return box}
 // the background is part of the brand look, so the last one used is remembered on this computer
 function saved(k){try{return localStorage.getItem(k)}catch{return null}}
 const again=()=>{if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}preview()};
 function remember(k,v){try{localStorage.setItem(k,v)}catch{}}
-$('background').onchange=()=>{if($('background').value==='photo'&&!S.look.brand.backdrop){$('background').value='brand';fail(Error('First add a background photo in Settings.'))}else{calm();remember('bg',$('background').value)}again()};
+$('background').onchange=()=>{if($('background').value==='photo'&&!S.look.brand.backdrop){$('background').value='paper';fail(Error('First add a background photo in Settings.'))}else{calm();remember('bg2',$('background').value)}again()};
+$('voice').onchange=()=>remember('voice-'+P.lang,$('voice').value);
 $('logo').onchange=()=>{remember('logo',$('logo').value);again()};
-$('shape').onchange=()=>{P.shape=$('shape').value;$('transition').value=P.shape==='wide'?'fade':'slide';fitFrame();again()};
+$('shape').onchange=()=>{P.shape=$('shape').value;fitFrame();again()};
 $('add').onclick=()=>{P.scenes.splice(P.scenes.length-1,0,{type:'point',title:'New point',say:P.lang==='hi'?'यहां लिखें।':'Write what the voice should say.',icon:'star',big:'',items:[],tap:0,photo:0});sel=P.scenes.length-2;draw();changed(sel)};
 $('ok').onchange=()=>$('make').disabled=!$('ok').checked||busy;
 $('make').onclick=async()=>{calm();busy=true;$('make').disabled=true;$('done').hidden=true;$('prog').hidden=false;
-  try{const made=await api('/api/render',{id:P.id,name:P.name,kind:P.kind,lang:P.lang,voice:$('voice').value,shape:$('shape').value,logo:$('logo').value,background:$('background').value,style:$('style').value,transition:$('transition').value,scenes:P.scenes});
+  try{const made=await api('/api/render',{id:P.id,name:P.name,kind:P.kind,lang:P.lang,voice:$('voice').value,shape:$('shape').value,logo:$('logo').value,background:$('background').value,style:$('style').value,effect:$('effect').value,transition:$('transition').value,scenes:P.scenes});
     P.scenes=made.scenes;draw();info(made.notes);
     for(;;){await new Promise(r=>setTimeout(r,900));const j=await api('/api/job?id='+P.id);if(j.state==='error')throw Error(j.error);if(j.state==='none')throw Error('Reel Maker was restarted. Press Make video again.');
       $('prog').querySelector('i').style.width=j.pct+'%';$('step').textContent=`${j.step}, ${j.pct}%`;if(j.state==='done')break}

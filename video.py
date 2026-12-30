@@ -1,15 +1,36 @@
 """Script -> Gemini voiceover -> timed captions + original music -> MP4."""
-import array, base64, json, math, os, re, subprocess, time, urllib.error, urllib.request, wave
-import auth
-from config import ROOT, UserError, VOICE_USD_PER_TOKEN, check_cap, key, spend
+import array, base64, hashlib, json, math, os, re, shutil, subprocess, time, urllib.error, urllib.request, wave
+import auth, config
+from config import ROOT, UserError, VOICE_USD_PER_TOKEN, check_cap, key, spend, usage
 
 SR = 44100
-VOICES = {  # id: (language, label)
-    "en-in-commercial-7": ("en", "Male, direct"),
-    "en-in-commercial-10": ("en", "Female, friendly"),
-    "Kore": ("hi", "Female, confident"),
-    "Sulafat": ("hi", "Female, warm"),
+VOICE_MODELS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")  # the second is the stand-in
+SPENT = {}  # model: until when its free allowance for the day is used up, so we don't keep knocking
+VOICES = {  # id: (language, label). Chirp comes first, so it is the default once connected
+    "en-IN-Chirp3-HD-Charon": ("en", "Chirp 3 HD · Male"),
+    "en-IN-Chirp3-HD-Aoede": ("en", "Chirp 3 HD · Female"),
+    "hi-IN-Chirp3-HD-Kore": ("hi", "Chirp 3 HD · Female, confident"),
+    "hi-IN-Chirp3-HD-Sulafat": ("hi", "Chirp 3 HD · Female, warm"),
+    "hi-IN-Chirp3-HD-Charon": ("hi", "Chirp 3 HD · Male"),
+    "en-in-commercial-7": ("en", "Gemini · Male, direct"),
+    "en-in-commercial-10": ("en", "Gemini · Female, friendly"),
+    "Kore": ("hi", "Gemini · Female, confident"),
+    "Sulafat": ("hi", "Gemini · Female, warm"),
+    "Charon": ("hi", "Gemini · Male"),
 }
+STAND_IN = {  # who reads once Chirp's free characters run out
+    "en-IN-Chirp3-HD-Charon": "en-in-commercial-7", "en-IN-Chirp3-HD-Aoede": "en-in-commercial-10",
+    "hi-IN-Chirp3-HD-Kore": "Kore", "hi-IN-Chirp3-HD-Sulafat": "Sulafat", "hi-IN-Chirp3-HD-Charon": "Charon",
+}
+CHIRP_KEY = "GOOGLE_TTS_API_KEY"                 # Cloud Text-to-Speech does not accept Gemini's own kind of key
+CHIRP_FREE, CHIRP_USD = 1_000_000, 30 / 1_000_000   # characters free each month, then dollars per character
+CHIRP_STOP = 950_000                              # stop short of it: Google may count a little differently
+
+
+def chirp(voice): return "-Chirp3-HD-" in voice
+
+
+def voices(): return {k: v for k, v in VOICES.items() if not chirp(k) or key(CHIRP_KEY)}
 STYLE = {"reel": "confident, urgent but friendly, like a social media creator", "tutorial": "clear, friendly, helpful",
          "ad": "warm, inviting, like a TV commercial"}
 MOOD = {"reel": "tense", "tutorial": "calm", "ad": "warm"}
@@ -21,29 +42,68 @@ END = re.compile(r"[.।,?!;:…]+[\"'”’)]*$")
 def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
 
 
+def speak_chirp(text, voice, path):
+    k = key(CHIRP_KEY)
+    if not k: raise UserError("Chirp voices aren't connected. Add GOOGLE_TTS_API_KEY to the .env file, or pick a Gemini voice.")
+    body = {"input": {"text": text}, "voice": {"languageCode": voice[:5], "name": voice}, "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000}}
+    req = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", json.dumps(body).encode(), {"x-goog-api-key": k, "Content-Type": "application/json"})
+    for attempt in range(3):
+        try:
+            path.write_bytes(base64.b64decode(json.load(urllib.request.urlopen(req, timeout=120))["audioContent"]))
+            before = usage().get("chirp_chars", 0); after = before + len(text)   # this app's characters only
+            spend(chirp_chars=len(text), voice_usd=(max(0, after - CHIRP_FREE) - max(0, before - CHIRP_FREE)) * CHIRP_USD)
+            return
+        except urllib.error.HTTPError as e:
+            why = e.read().decode("utf-8", "replace")
+            if "SERVICE_DISABLED" in why: raise UserError("Turn on the Cloud Text-to-Speech API in your Google Cloud project, wait a few minutes, then try again.")
+            if "BILLING_DISABLED" in why: raise UserError("The Google Cloud project for this key has no billing account. Link one, then try again.")
+            if "API keys are not supported" in why: raise UserError("That is a Gemini key. Chirp needs a standard Google Cloud API key, without a service account.")
+            if e.code in (401, 403): raise UserError("Google rejected the Chirp key. Check GOOGLE_TTS_API_KEY and that it is allowed to use Cloud Text-to-Speech.")
+            if e.code == 400: raise UserError("Google couldn't read this voiceover text. Shorten long sentences or remove unusual symbols.")
+            time.sleep(20 if e.code == 429 else 4 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, OSError): time.sleep(4)
+    raise UserError("Google's voice service is busy. Try again in a few minutes.")
+
+
 def speak(text, voice, style, path):
+    if chirp(voice): return speak_chirp(text, voice, path)
     k = key("GEMINI_API_KEY")
     if not k: raise UserError("The voice service isn't connected. Add your Gemini API key.")
     body = {"input": [{"type": "user_input", "content": [{"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style}]}]}],
             "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": voice}]}}
     code = 0
-    for attempt, model in enumerate(("gemini-3.8-flash-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")):
-        if attempt: time.sleep(4 * attempt)
-        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions", json.dumps({**body, "model": model}).encode(),
-                                     {"x-goog-api-key": k, "Content-Type": "application/json"})
-        try:
-            r = json.load(urllib.request.urlopen(req, timeout=120))
-            audio = [c["data"] for s in r["steps"] if s["type"] == "model_output" for c in s["content"] if c["type"] == "audio"]
-            if not audio: continue
-            path.write_bytes(base64.b64decode(audio[-1]))
-            spend(voice_usd=r.get("usage", {}).get("total_output_tokens", 0) * VOICE_USD_PER_TOKEN)
-            return
-        except urllib.error.HTTPError as e:
-            code = e.code
-            if code in (401, 403): raise UserError("Google rejected the voice key. Check the Gemini API key.")
-            if code == 400: raise UserError("Google couldn't read this voiceover text. Remove unusual symbols and try again.")
-        except (urllib.error.URLError, TimeoutError, OSError): pass
-    raise UserError("The free voice limit has been reached for now. Try again later today or tomorrow." if code == 429 else "Google's voice service is busy. Try again in a few minutes.")
+    for model in [m for m in VOICE_MODELS if SPENT.get(m, 0) < time.time()] or VOICE_MODELS[-1:]:
+        for attempt in range(3):
+            req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions", json.dumps({**body, "model": model}).encode(),
+                                         {"x-goog-api-key": k, "Content-Type": "application/json"})
+            try:
+                r = json.load(urllib.request.urlopen(req, timeout=180))
+                audio = [c["data"] for s in r["steps"] if s["type"] == "model_output" for c in s["content"] if c["type"] == "audio"]
+                if not audio: continue
+                path.write_bytes(base64.b64decode(audio[-1]))
+                spend(voice_usd=r.get("usage", {}).get("total_output_tokens", 0) * VOICE_USD_PER_TOKEN)
+                return
+            except urllib.error.HTTPError as e:
+                code = e.code
+                if code in (401, 403): raise UserError("Google rejected the voice key. Check the Gemini API key.")
+                if code == 400: raise UserError("Google couldn't read this voiceover text. Remove unusual symbols and try again.")
+                if code == 429 and b"per day" in e.read():
+                    print(f"Today's free allowance for {model} is used up", flush=True)
+                    SPENT[model] = time.time() + 3600; break
+                time.sleep(20 if code == 429 else 4 * (attempt + 1))   # busy, or too many requests in one minute
+            except (urllib.error.URLError, TimeoutError, OSError): time.sleep(4)
+    raise UserError("Today's free voice allowance is used up. Try tomorrow, or turn on billing for the Gemini key." if code == 429 else "Google's voice service is busy. Try again in a few minutes.")
+
+
+def kept_as(text, voice, style): return config.DATA / "voice" / (hashlib.sha256(f"{voice}|{style}|{text}".encode()).hexdigest()[:24] + ".wav")
+
+
+def record(text, voice, style, path):
+    """A recording, reused when the same words are asked for again, such as after changing only the background."""
+    kept = kept_as(text, voice, style); store = kept.parent; store.mkdir(exist_ok=True)
+    if kept.exists(): shutil.copyfile(kept, path); kept.touch(); return
+    speak(text, voice, style, path); shutil.copyfile(path, kept)
+    for old in sorted(store.glob("*.wav"), key=lambda f: -f.stat().st_mtime)[40:]: old.unlink()
 
 
 def read(path):
@@ -108,24 +168,39 @@ def chunks(scenes, limit=1600):
     return out
 
 
-def voiceover(project, work):
-    """One request for a run of scenes gives the most natural flow; fall back to one per scene if the cuts look wrong."""
-    style = STYLE[project["kind"]]
+def voiceover(project, work, progress):
+    """The whole run of scenes is recorded in one go and never cut up to the ear: we only work out where each
+    scene's words begin, and the pieces are laid back end to end. That keeps the voice smooth, takes one request
+    and stays within a free key's small daily allowance."""
+    style = STYLE[project["kind"]]; voice = project["voice"]
+    if chirp(voice):   # only words not already recorded are charged for
+        new = sum(len(s["say"]) for s in project["scenes"] if not kept_as(s["say"], voice, style).exists())
+        if new and usage().get("chirp_chars", 0) + new > CHIRP_STOP:
+            voice = STAND_IN[voice]
+            progress("Chirp's free characters are used up this month, so a Gemini voice is reading", 5)
+    if chirp(voice):   # Chirp is charged by the character, not by the request, so each scene is recorded alone
+        for i, s in enumerate(project["scenes"]):
+            progress(f"Recording the voiceover, scene {i + 1} of {len(project['scenes'])}", 5 + 20 * i // len(project["scenes"]))
+            one = work / f"one-{i}.wav"; record(s["say"], voice, style, one); s["joined"] = False
+            ff("-i", one, "-af", "afade=t=in:d=0.02", "-ar", SR, "-ac", 1, work / f"voice-{i}.wav")
+        return
     for n, group in enumerate(chunks(project["scenes"])):
         scenes = [project["scenes"][i] for i in group]; full = work / f"take-{n}.wav"
-        speak(" <long pause> ".join(s["say"] for s in scenes), project["voice"], style, full)
+        record(" <long pause> ".join(s["say"] for s in scenes), voice, style, full)
         raw, sr = read(full); dur = len(raw) / sr; cut = split([s["say"] for s in scenes], pauses(raw, sr), dur)
         spans = []
         if cut is not None:
-            ed = [0] + [x for g in cut for x in g] + [dur]; spans = [(max(0, ed[2 * i] - .04), min(dur, ed[2 * i + 1] + .12)) for i in range(len(scenes))]
-            rate = sum(len(s["say"]) for s in scenes) / sum(e - b for b, e in spans)
+            ed = [0] + [(b + e) / 2 for b, e in cut] + [dur]; spans = list(zip(ed, ed[1:]))
+            rate = sum(len(s["say"]) for s in scenes) / dur
             if any(not .45 < (e - b) / (len(s["say"]) / rate + .3) < 1.9 for s, (b, e) in zip(scenes, spans)): spans = []
         for j, (i, s) in enumerate(zip(group, scenes)):
             wav = work / f"voice-{i}.wav"
+            s["joined"] = bool(spans) and j < len(group) - 1   # the next scene carries straight on from this one
             if spans:
-                b, e = spans[j]; ff("-ss", b, "-t", e - b, "-i", full, "-af", f"afade=t=out:st={max(0, e - b - .05)}:d=0.05", "-ar", SR, "-ac", 1, wav)
-            else:
-                one = work / f"one-{i}.wav"; speak(s["say"], project["voice"], style, one); ff("-i", one, "-ar", SR, "-ac", 1, wav)
+                b, e = spans[j]; ff("-ss", b, "-t", e - b, "-i", full, *([] if j else ["-af", "afade=t=in:d=0.02"]), "-ar", SR, "-ac", 1, wav)
+            else:   # the take didn't divide sensibly: record this scene on its own
+                progress(f"Recording the voiceover, scene {i + 1} of {len(project['scenes'])}", 5 + 20 * i // len(project["scenes"]))
+                one = work / f"one-{i}.wav"; record(s["say"], voice, style, one); ff("-i", one, "-af", "afade=t=in:d=0.02", "-ar", SR, "-ac", 1, wav)
 
 
 def music(kind, dur, path):
@@ -149,14 +224,14 @@ def music(kind, dur, path):
 
 def make(project, work, out, base_url, progress):
     check_cap()
-    progress("Recording the voiceover", 5); voiceover(project, work)
+    progress("Recording the voiceover", 5); voiceover(project, work, progress)
     progress("Timing the captions and music", 25)
     t = 0; scenes = project["scenes"]; starts = []
     for i, s in enumerate(scenes):
         wav = work / f"voice-{i}.wav"
         with wave.open(str(wav)) as w: v = w.getnframes() / SR
         s.update(start=round(t, 3), voice=round(v, 3), words=time_words(s["say"], wav)); starts.append(t + .15)
-        t += v + (1.6 if i == len(scenes) - 1 else .45)
+        t += v + ((1.6 if project.get("style") in ("calm", "smooth", "energetic", None) else 3.0) if i == len(scenes) - 1 else 0 if s.get("joined") else .45)
     project["duration"] = round(t, 3); n = len(scenes)
     music(MOOD[project["kind"]], t, work / "bed.wav")
     f = "".join(f"[{i}]adelay={int(o * 1000)}[a{i}];" for i, o in enumerate(starts)) + "".join(f"[a{i}]" for i in range(n))

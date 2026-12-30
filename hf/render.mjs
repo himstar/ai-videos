@@ -35,11 +35,14 @@ try {
   for (const s of data.scenes) { s.photo = await local(s.photo); s.pic = await local(s.pic); }
 
   // a soft whoosh under each scene change
-  const cuts = data.transition === 'fade' ? [] : data.scenes.slice(1).map(s => Math.max(0, Math.round((s.start - .2) * 1000)));
+  // the hand-drawn looks have pencil scratches as each panel is drawn instead
+  const pencil = ['blueprint', 'sketchnote', 'ipad-sketch', 'stick-explainer'].includes(data.style);
+  const cuts = pencil ? data.scenes.map(s => Math.round((s.start + .15) * 1000)) : data.transition === 'fade' ? [] : data.scenes.slice(1).map(s => Math.max(0, Math.round((s.start - .2) * 1000)));
   const inputs = ['-i', wav], chains = [];
   cuts.forEach((ms, i) => {
-    inputs.push('-f', 'lavfi', '-i', `anoisesrc=d=0.45:c=pink:a=0.6:r=48000:seed=${i + 7}`);
-    chains.push(`[${i + 1}]highpass=f=500,lowpass=f=3500,afade=t=in:d=0.24:curve=qua,afade=t=out:st=0.24:d=0.21,volume=0.22,adelay=${ms}:all=1[w${i}]`);
+    inputs.push('-f', 'lavfi', '-i', `anoisesrc=d=${pencil ? 1.2 : 0.45}:c=pink:a=0.6:r=48000:seed=${i + 7}`);
+    chains.push(pencil ? `[${i + 1}]highpass=f=2200,lowpass=f=6500,tremolo=f=9:d=0.7,afade=t=in:d=0.05,afade=t=out:st=0.9:d=0.3,volume=0.12,adelay=${ms}:all=1[w${i}]`
+      : `[${i + 1}]highpass=f=500,lowpass=f=3500,afade=t=in:d=0.24:curve=qua,afade=t=out:st=0.24:d=0.21,volume=0.22,adelay=${ms}:all=1[w${i}]`);
   });
   const mixdown = cuts.length
     ? `${chains.join(';')};[0]${cuts.map((_, i) => `[w${i}]`).join('')}amix=inputs=${cuts.length + 1}:normalize=0:duration=first,alimiter=limit=0.9:level=0[o]`
@@ -52,10 +55,10 @@ try {
     '/*__DATA__*/null': JSON.stringify(data).replace(/</g, '\\u003c')};
   const html = readFileSync(join(here, 'template.html'), 'utf8').replace(/__W__|__H__|__LANG__|__DURATION__|<!--__AUDIO__-->|\/\*__DATA__\*\/null/g, k => values[k]);
   writeFileSync(join(dir, 'index.html'), html);
-  for (const f of ['icons.js', 'wide.js']) copyFileSync(join(here, f), join(dir, f));
+  for (const f of ['icons.js', 'wide.js', 'sketch.js', 'looks.js', 'drawn.js']) copyFileSync(join(here, f), join(dir, f));
   copyFileSync(join(here, 'node_modules/gsap/dist/gsap.min.js'), join(dir, 'gsap.min.js'));
   mkdirSync(join(dir, 'fonts'));
-  copyFileSync(join(here, 'fonts/Parkinsans.ttf'), join(dir, 'fonts/Parkinsans.ttf'));
+  for (const f of ['Parkinsans.ttf', 'Kalam-Regular.ttf', 'Kalam-Bold.ttf']) copyFileSync(join(here, 'fonts', f), join(dir, 'fonts', f));
 
   // no usage tracking, no self-updates, no add-on downloads
   const env = {...process.env, HYPERFRAMES_BROWSER_PATH: browser, HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1', HYPERFRAMES_SKIP_SKILLS: '1',

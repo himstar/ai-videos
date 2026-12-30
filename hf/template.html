@@ -6,6 +6,9 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 /* the font of cyberin.in (SIL Open Font License, see fonts/). It has no Devanagari, so Hindi falls through to the next font */
+/* hand lettering for the Blueprint look (SIL Open Font License); it has Devanagari */
+@font-face{font-family:"Kalam";src:url("fonts/Kalam-Regular.ttf") format("truetype");font-weight:400;font-display:block}
+@font-face{font-family:"Kalam";src:url("fonts/Kalam-Bold.ttf") format("truetype");font-weight:700;font-display:block}
 @font-face{font-family:"Parkinsans";src:url("fonts/Parkinsans.ttf") format("truetype");font-weight:300 800;font-display:block}
 html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 #root{position:relative;width:1080px;height:1920px;overflow:hidden;color:var(--ink,#fff);font-family:"Parkinsans","Avenir Next","Segoe UI","Kohinoor Devanagari","Nirmala UI",sans-serif}
@@ -24,13 +27,17 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .hi .title{font-weight:700;line-height:1.32;letter-spacing:0}
 .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .06em .1em;margin:0 .04em}
 .w>span{display:inline-block}
-.energetic .w,.minimal .w{overflow:visible}
+.energetic .w,.calm .w{overflow:visible}
 .accent>span{color:var(--hl)}
 .rule{position:absolute;left:470px;width:140px;height:12px;border-radius:12px;background:linear-gradient(90deg,var(--a),var(--b))}
 .glass{background:var(--card);border:2px solid var(--line);border-radius:48px;box-shadow:var(--shadow)}
 .tile{position:absolute;left:350px;width:380px;height:380px;border-radius:104px;background:linear-gradient(145deg,var(--a),var(--b));box-shadow:0 60px 110px rgba(0,0,0,.5),inset 0 6px 0 rgba(255,255,255,.35),inset 0 -12px 30px rgba(0,0,0,.18)}
 .tile svg{position:absolute;left:75px;top:75px;width:230px;height:230px;filter:drop-shadow(0 14px 16px rgba(0,0,0,.28))}
-.ring{position:absolute;border-radius:50%;border:3px solid var(--ring);left:540px}
+.sketch{position:absolute}
+.sketch svg{display:block;overflow:visible}
+.mark{position:absolute;width:520px;height:520px}
+.mark>.ic{position:absolute;left:120px;top:120px;width:280px;height:280px}
+.mark>.ic svg{width:100%;height:100%}
 .win{position:absolute;left:110px;top:660px;width:860px;height:690px;overflow:hidden}
 .win .bar{height:92px;display:flex;align-items:center;gap:16px;padding:0 36px;border-bottom:2px solid var(--line)}
 .win .bar u{width:24px;height:24px;border-radius:50%;background:#ff5f57}
@@ -82,6 +89,8 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .bright .onphoto .title{color:#fff}
 .bright .onphoto .accent>span{color:#ffc043}
 .lines{position:absolute;inset:-80px;background-image:linear-gradient(rgba(255,255,255,.08) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.08) 2px,transparent 2px);background-size:90px 90px;-webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 40%,#000 25%,transparent 78%)}
+.blueprint{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.14) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.14) 2px,transparent 2px),linear-gradient(rgba(255,255,255,.055) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.055) 2px,transparent 2px);background-size:270px 270px,270px 270px,54px 54px,54px 54px}
+.paper{position:absolute;inset:0;background-image:linear-gradient(rgba(28,36,52,.055) 2px,transparent 2px),linear-gradient(90deg,rgba(28,36,52,.055) 2px,transparent 2px);background-size:54px 54px}
 .arc{position:absolute;inset:0;background:radial-gradient(ellipse 120% 26% at 50% 108%,rgba(1,171,255,.28) 0 86%,rgba(1,171,255,.9) 87% 90%,transparent 91%)}
 .pic{position:absolute;left:90px;width:900px;height:540px;box-sizing:border-box;padding:56px;background:#fff;border-radius:56px;box-shadow:0 50px 90px rgba(0,0,0,.35)}
 .pic img{width:100%;height:100%;object-fit:contain}
@@ -177,6 +186,9 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 <script src="gsap.min.js"></script>
 <script src="icons.js"></script>
 <script src="wide.js"></script>
+<script src="sketch.js"></script>
+<script src="looks.js"></script>
+<script src="drawn.js"></script>
 <script>
 // one page for both jobs: the renderer fills in DATA; the editor preview sends it by message
 const DATA = /*__DATA__*/null;
@@ -192,7 +204,7 @@ const icon = (name, m, k) => `<svg viewBox="-110 -110 220 220">${(I[name] || I.s
 const rgba = (h,a) => `rgba(${[1,3,5].map(i => parseInt(h.substr(i,2),16)).join(',')},${a})`;
 // every entrance goes through here, so a style changes the whole video at once
 function enter(target, from, to, at) {
-  if (STYLE === 'minimal') return tl.fromTo(target, {autoAlpha:0}, {autoAlpha:1, duration:.6, ease:'power1.out', immediateRender:to.immediateRender !== false}, at);
+  if (STYLE === 'calm') return tl.fromTo(target, {autoAlpha:0}, {autoAlpha:1, duration:.45, ease:'power1.out', immediateRender:to.immediateRender !== false}, at);
   if (STYLE === 'energetic') {
     const k = {x:1.5, y:1.8, rotation:2.2, rotationX:1.5, scale:.6};
     from = Object.fromEntries(Object.entries(from).map(([n, v]) => [n, n in k ? v * k[n] : v]));
@@ -207,6 +219,11 @@ const BRIGHT = {ink:'#001D4C', hl:'#0568C8', a:'#01ABFF', b:'#0057C2', on:'#ffff
   ring:'rgba(0,29,76,.12)', dot:'rgba(0,29,76,.11)', track:'rgba(0,29,76,.15)', soft:'rgba(0,29,76,.09)', ray:'rgba(1,128,220,.1)', lift:'none',
   badge:'#001D4C', tick:'#FFC043', cta:'#001D4C', ctafg:'#ffffff', capbg:'#001D4C', capfg:'#ffffff', capshadow:'none', bright:true};
 const THEMES = {
+  blueprint: {ink:'#eef6ff', hl:'#FFC043', a:'#4aa8ff', b:'#1d6fd1', on:'#ffffff', card:'rgba(255,255,255,.08)', line:'rgba(200,228,255,.35)', shadow:'none', ring:'rgba(200,228,255,.22)',
+    dot:'transparent', track:'rgba(255,255,255,.2)', soft:'rgba(200,228,255,.14)', ray:'transparent', lift:'none', badge:'#1d6fd1', tick:'#ffffff', cta:'#FFC043', ctafg:'#0a2e57', capbg:'#FFC043', capfg:'#0a2e57',
+    capshadow:'0 3px 10px rgba(0,10,30,.6)', page:'#0d3a6b', halo:'#0d3a6b', glows:[], texture:'blueprint'},
+  paper: {...BRIGHT, ink:'#1c2434', a:'#0568C8', b:'#0a4f9a', card:'#fffdf8', line:'#d8d1bf', shadow:'0 10px 30px rgba(60,45,15,.1)', soft:'rgba(28,36,52,.08)', ray:'transparent', badge:'#1c2434',
+    cta:'#1c2434', capbg:'#1c2434', page:'#f6f2e8', halo:'#f6f2e8', glows:[], texture:'paper'},
   navy: {ink:'#ffffff', hl:'#FFC043', a:'#01ABFF', b:'#0062D1', on:'#ffffff', card:'linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05))', line:'rgba(163,219,255,.25)',
     shadow:'0 50px 90px rgba(0,8,30,.55),inset 0 2px 0 rgba(255,255,255,.16)', ring:'rgba(163,219,255,.22)', dot:'transparent', track:'rgba(255,255,255,.2)', soft:'rgba(163,219,255,.16)',
     ray:'rgba(163,219,255,.09)', lift:'0 24px 60px rgba(0,8,30,.6)', badge:'#01ABFF', tick:'#001D4C', cta:'#FFC043', ctafg:'#001D4C', capbg:'#FFC043', capfg:'#001D4C', capshadow:'0 4px 18px rgba(0,8,30,.8)',
@@ -254,11 +271,11 @@ function zoomTo(img, holder, s, at, len) {
     Object.assign(stage.style, {left:(W - w) / 2 + 'px', top:(H - h) / 2 + 'px', width:w + 'px', height:h + 'px'});
   };
   if (img.complete && img.naturalWidth) fit(); else img.addEventListener('load', fit, {once:true});
-  if (!s.focus) { tl.fromTo(stage, {scale:1}, {scale:1.04, duration:len, ease:'none'}, at); return; }
+  if (!s.focus) { if (STYLE !== 'calm') tl.fromTo(stage, {scale:1}, {scale:1.04, duration:len, ease:'none'}, at); return; }
   const [x, y, fw, fh] = s.focus, oval = s.mark === 'oval';
   const w = Math.min(100, fw * (oval ? 1.3 : 1) + 1.5), h = Math.min(100, fh * (oval ? 1.45 : 1) + 1.5);
   // the whole framed area always stays on screen, however far the zoom is turned up
-  const most = Math.min(98 / w, 98 / h), want = s.zoom || Math.min(62 / w, 50 / h, STYLE === 'minimal' ? 2 : 2.6);
+  const most = Math.min(98 / w, 98 / h), want = s.zoom || Math.min(62 / w, 50 / h, STYLE === 'calm' ? 2.2 : 2.6);
   const Z = Math.max(1, Math.min(want, most));
   // bring the area towards the middle without ever showing past the picture's edge
   const move = p => Math.min(0, Math.max(100 - 100 * Z, 50 - p * Z));
@@ -268,18 +285,22 @@ function zoomTo(img, holder, s, at, len) {
   const spot = el(stage, 'spot', '', `left:${left}%;top:${top}%;width:${wide}%;height:${high}%;border-width:${9 / Z}px;border-radius:${oval ? '50%' : 14 / Z + 'px'}`);
   tl.fromTo(stage, {scale:1, xPercent:0, yPercent:0, transformOrigin:'0 0'}, {scale:Z, xPercent:move(x), yPercent:move(y), transformOrigin:'0 0', duration:1, ease:'power2.inOut'}, zoomAt);
   tl.set(spot, {visibility:'visible'}, zoomAt + .9);
-  tl.fromTo(spot, {scale:1.5, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.4, ease:'back.out(2)', immediateRender:false}, zoomAt + .9);
-  tl.to(spot, {scale:1.07, duration:.4, yoyo:true, repeat:3, ease:'sine.inOut'}, zoomAt + 1.4);
+  tl.fromTo(spot, {scale:STYLE === 'calm' ? 1.06 : 1.5, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.4, ease:STYLE === 'calm' ? 'power2.out' : 'back.out(2)', immediateRender:false}, zoomAt + .9);
+  if (STYLE !== 'calm') tl.to(spot, {scale:1.07, duration:.4, yoyo:true, repeat:3, ease:'sine.inOut'}, zoomAt + 1.4);
 }
 
 function build(data) {
-D = data; END = D.duration; points = 0; tl = gsap.timeline({paused: true});
-STYLE = ['energetic', 'minimal'].includes(D.style) ? D.style : 'smooth';
-MOVE = {smooth:{drift:1, zoom:1.045}, energetic:{drift:1.7, zoom:1.055}, minimal:{drift:.35, zoom:1}}[STYLE];
+D = data; END = D.duration; points = 0; sketched = new Set(); tl = gsap.timeline({paused: true});
+STYLE = ['smooth', 'energetic'].includes(D.style) ? D.style : 'calm';
+MOVE = {calm:{drift:0, zoom:1}, smooth:{drift:1, zoom:1.045}, energetic:{drift:1.7, zoom:1.055}}[STYLE];
 const WIDE = D.shape === 'wide', W = WIDE ? 1920 : 1080, H = WIDE ? 1080 : 1920;
 for (const e of [document.documentElement, document.body, root]) { e.style.width = W + 'px'; e.style.height = H + 'px'; }
 root.dataset.width = W; root.dataset.height = H;
 root.innerHTML = ''; root.className = (D.lang === 'hi' ? 'hi ' : '') + (WIDE ? 'wide ' : '') + STYLE;
+if (DRAWN[D.style]) {   // one drawn sheet instead of slides: the timeline only tells it what time it is
+  const draw = Drawn(D, root, W, H), clock = {now: 0, set t(v) { this.now = v; draw(v); }, get t() { return this.now; }};
+  tl.to(clock, {t: END, duration: END, ease: 'none'}, 0); draw(0); return;
+}
 // theme from the brand colours: a dark base, then the two colours that stand out most on it
 base = lum(D.colors[0]) < .06 ? D.colors[0] : mix(D.colors[0], '#000000', .72);
 const acc = D.colors.slice(1).sort((x,y) => con(y,base) - con(x,base));
@@ -302,12 +323,13 @@ if (backdrop) bg.innerHTML = `<img class="backdrop" src="${esc(D.brand.backdrop)
 (WIDE ? [[-500,-700,1500],[1100,100,1400],[-300,500,1200]] : [[-380,-260,1300],[240,560,1200],[-420,1250,1350]]).slice(0, T.glows.length).forEach(([x,y,s], i) => {
   const [c,a] = T.glows[i];
   const g = el(bg, 'glow', '', `left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:radial-gradient(circle, ${rgba(c,a)}, ${rgba(c,0)} 68%)`);
-  tl.fromTo(g, {x:0,y:0}, {x:[260,-300,220][i]*MOVE.drift, y:[180,-140,-240][i]*MOVE.drift, duration:END, ease:'sine.inOut'}, 0);
+  if (MOVE.drift) tl.fromTo(g, {x:0,y:0}, {x:[260,-300,220][i]*MOVE.drift, y:[180,-140,-240][i]*MOVE.drift, duration:END, ease:'sine.inOut'}, 0);
 });
 // patterns suit a phone screen; widescreen stays clean
-if (T.texture && (!WIDE || T.texture === 'arc')) {
+const fixed = ['arc', 'blueprint', 'paper'].includes(T.texture);
+if (T.texture && (!WIDE || fixed)) {
   const texture = el(bg, T.texture);
-  if (T.texture !== 'arc') tl.fromTo(texture, {y:0}, {y:-70, duration:END, ease:'none'}, 0);
+  if (!fixed && MOVE.drift) tl.fromTo(texture, {y:0}, {y:-70, duration:END, ease:'none'}, 0);
 }
 el(bg, 'vig');
 
@@ -324,24 +346,25 @@ function title(box, text, at, top, size, cls = 'title', lines = 3) {
   // the opening headline is there from the first frame, which platforms often use as the thumbnail
   const spans = t.querySelectorAll('.w>span');
   if (at > 0 && STYLE === 'energetic') tl.fromTo(spans, {autoAlpha:0, scale:0, yPercent:90, rotation:-14}, {autoAlpha:1, scale:1, yPercent:0, rotation:0, duration:.45, ease:'back.out(1.5)', stagger:.06}, at + .08);
-  else if (at > 0 && STYLE === 'minimal') tl.fromTo(t, {autoAlpha:0}, {autoAlpha:1, duration:.6, ease:'power1.out'}, at + .05);
+  else if (at > 0 && STYLE === 'calm') tl.fromTo(t, {autoAlpha:0}, {autoAlpha:1, duration:.45, ease:'power1.out'}, at + .05);
   else if (at > 0) tl.fromTo(spans, {yPercent:115, rotation:5}, {yPercent:0, rotation:0, duration:.7, ease:'expo.out', stagger:.07}, at + .12);
   return t;
 }
-const rise = (e, at, from = {}) => enter(e, {autoAlpha:0, y:110, scale:.9, ...from}, {autoAlpha:1, x:0, y:0, scale:1, rotation:0, rotationX:0, duration:.75, ease:'back.out(1.5)'}, at);
+const rise = (e, at, from = {}) => enter(e, {autoAlpha:0, y:110, scale:.9, ...from}, {autoAlpha:1, x:0, y:0, scale:1, rotation:0, rotationX:0, duration:.7, ease:'power3.out'}, at);
 const float = (e, at, len, px = 18) => {
-  if (STYLE === 'minimal') return;
-  const beats = STYLE === 'energetic' ? 4 : 2;
+  if (STYLE !== 'energetic') return;
+  const beats = 4;
   tl.to(e, {y:`-=${STYLE === 'energetic' ? px*1.7 : px}`, duration:Math.max(1, len)/beats, ease:'sine.inOut', yoyo:true, repeat:beats-1}, at);
 };
-function tile(box, name, at, len, y) {
-  const decor = STYLE !== 'minimal';
-  if (decor) [520, 740].forEach((s,i) => { const r = el(box, 'ring', '', `top:${y+190}px;width:${s}px;height:${s}px;margin:${-s/2}px 0 0 ${-s/2}px`); tl.fromTo(r, {scale:.4, autoAlpha:0}, {scale:1, autoAlpha:1-i*.45, duration:1.1, ease:'expo.out'}, at+.3+i*.12); tl.to(r, {scale:1.08, duration:Math.max(1,len-1.6), ease:'sine.inOut'}, at+1.5); });
-  const e = el(box, 'tile', icon(name, '#ffffff', mix(B,'#000000',.15)), `top:${y}px`);
-  enter(e, {scale:0, rotation:-35}, {scale:1, rotation:0, duration:.9, ease:'back.out(1.7)'}, at+.22);
-  float(e, at+1.2, len-1.3, 30);
-  if (decor) [[120,-10,34],[920,60,22],[170,370,20],[900,350,40]].forEach(([x,dy,s],i) => { const d = el(box, 'glow', '', `left:${x}px;top:${y+dy}px;width:${s}px;height:${s}px;background:${i%2 ? B : A}`); tl.fromTo(d, {scale:0}, {scale:1, duration:.5, ease:'back.out(3)'}, at+.55+i*.1); tl.to(d, {y:i%2 ? 46 : -46, duration:Math.max(1,len-1), ease:'sine.inOut'}, at+1); });
+// an icon on its own: a hand-drawn ring sketches itself around it
+function mark(parent, name, at, style = '') {
+  const m = el(parent, 'mark', '', style);
+  scribble(m, 520, at, T.hl);
+  const ic = el(m, 'ic', icon(name, T.ink, T.bright ? '#ffffff' : mix(B,'#000000',.35)));
+  enter(ic, {autoAlpha:0, scale:.85}, {autoAlpha:1, scale:1, duration:.6, ease:'power2.out'}, at + .2);
+  return m;
 }
+function tile(box, name, at, len, y) { mark(box, name, at, `left:280px;top:${y - 70}px`); }
 
 // a logo, screenshot or wide picture, shown whole on a white card
 function picture(box, src, at, len, y, bare) {
@@ -370,10 +393,14 @@ function headline(box, s, at, top) {
   rise(c, at+.3); return true;
 }
 const V = {
-  hook(box, s, at, len) { title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); s.pic ? picture(box, s.pic, at, len, 850, s.bare) : tile(box, s.icon, at, len, 900); },
+  hook(box, s, at, len) {
+    if (!s.pic && s.shapes?.length) { title(box, s.title, at, 230, 92, 'title', 2); sketch(box, s, at, 'left:70px;top:500px;width:940px'); return; }
+    title(box, s.title, at, 330, [...s.title].length <= 30 ? 118 : 96); s.pic ? picture(box, s.pic, at, len, 850, s.bare) : tile(box, s.icon, at, len, 900); },
   point(box, s, at, len) {
+    if (!s.pic && s.shapes?.length) { title(box, s.title, at, 230, 84, 'title', 2); sketch(box, s, at, 'left:70px;top:500px;width:940px'); return; }
     if (s.pic) { title(box, s.title, at, 290); picture(box, s.pic, at, len, 780, s.bare); return; }
-    if (points++ % 2) { title(box, s.title, at, 290); tile(box, s.icon, at, len, 820); return; }
+    // the mock web page only suits things done on a screen; anything else gets the plain icon
+    if (!['globe','link','search','cart','mail'].includes(s.icon) || points++ % 2) { title(box, s.title, at, 290); tile(box, s.icon, at, len, 820); return; }
     title(box, s.title, at, 250);
     const w = el(box, 'win glass', `<div class="bar"><u></u><u></u><u></u><em></em></div><div class="hero">${icon(s.icon, '#ffffff', mix(B,'#000000',.15))}</div>`);
     rise(w, at+.25, {rotationX:24, transformPerspective:1400, y:220});
@@ -397,12 +424,12 @@ const V = {
     fitText([...c.children], stacked(c), room, pic ? 28 : 34);
   },
   stat(box, s, at, len) {
-    if (STYLE !== 'minimal') tl.fromTo(el(box, 'rays'), {rotation:0, autoAlpha:0}, {rotation:40, autoAlpha:1, duration:len, ease:'none'}, at);
+    if (STYLE !== 'calm') tl.fromTo(el(box, 'rays'), {rotation:0, autoAlpha:0}, {rotation:40, autoAlpha:1, duration:len, ease:'none'}, at);
     const pic = headline(box, s, at, 280);
     const n = [...String(s.big)].length, e = el(box, 'stat', esc(s.big), `font-size:${pic ? (n<=4?230:190) : (n<=4?340:260)}px;white-space:nowrap` + (pic ? ';top:910px' : ''));
     squeeze(e, 80);
     enter(e, {scale:2.2, autoAlpha:0}, {scale:1, autoAlpha:1, duration:.55, ease:'expo.in'}, at+.3);
-    if (STYLE !== 'minimal') tl.fromTo(e, {scale:1}, {scale:1.07, duration:.18, yoyo:true, repeat:1, immediateRender:false}, at+.87);
+    if (STYLE !== 'calm') tl.fromTo(e, {scale:1}, {scale:1.07, duration:.18, yoyo:true, repeat:1, immediateRender:false}, at+.87);
     if (s.items[0]) rise(el(box, 'label', esc(s.items[0]), pic ? 'top:1220px;font-size:52px' : ''), at+1);
   },
   steps(box, s, at) {
@@ -422,7 +449,7 @@ const V = {
   photo(box, s, at, len) {
     if (s.card || s.bare) { title(box, s.title, at, 250, null, 'title', 2); shot(box, s, at, len); return; }
     const img = document.createElement('img'); img.className = 'photo'; img.src = s.photo; box.append(img); el(box, 'shade');
-    tl.fromTo(img, {scale:1.04, x:-14}, {scale:STYLE === 'energetic' ? 1.3 : STYLE === 'minimal' ? 1.08 : 1.18, x:14, duration:len, ease:'none'}, at);
+    if (STYLE !== 'calm') tl.fromTo(img, {scale:1.04, x:-14}, {scale:STYLE === 'energetic' ? 1.3 : 1.18, x:14, duration:len, ease:'none'}, at);
     title(box, s.title, at, 230);
   },
   cta(box, s, at, len) {
@@ -434,26 +461,28 @@ const V = {
     if (s.big) {
       const c = el(box, 'cta', `<b>${esc(s.big)}</b>`, `top:${y}px`), b = c.firstChild, press = at + Math.min(len-.9, 2.1);
       rise(c, at+.8);
-      const cur = el(box, 'cursor', '<svg viewBox="0 0 20 26"><path d="M1 1v19l5-4 4 9 5-2-4-9h7z" fill="#fff" stroke="#101828" stroke-width="1.6" stroke-linejoin="round"/></svg>', `top:${y+90}px`);
-      tl.fromTo(cur, {x:330, y:260, autoAlpha:0}, {x:170, y:34, autoAlpha:1, duration:.8, ease:'power3.inOut'}, press-.8);
-      tl.to(b, {scale:.93, duration:.1, yoyo:true, repeat:1}, press); tl.to(cur, {scale:.85, duration:.1, yoyo:true, repeat:1}, press);
-      tl.fromTo(el(box, 'tap', '', `top:${y+85}px`), {x:170, scale:.3, autoAlpha:1}, {x:170, scale:3.4, autoAlpha:0, duration:.6, ease:'power2.out', immediateRender:false}, press+.08);
-      if (STYLE !== 'minimal') tl.fromTo(b, {scale:1}, {scale:1.05, duration:.35, yoyo:true, repeat:3, ease:'sine.inOut', immediateRender:false}, press+.35);
+      if (STYLE !== 'calm') {
+        const cur = el(box, 'cursor', '<svg viewBox="0 0 20 26"><path d="M1 1v19l5-4 4 9 5-2-4-9h7z" fill="#fff" stroke="#101828" stroke-width="1.6" stroke-linejoin="round"/></svg>', `top:${y+90}px`);
+        tl.fromTo(cur, {x:330, y:260, autoAlpha:0}, {x:170, y:34, autoAlpha:1, duration:.8, ease:'power3.inOut'}, press-.8);
+        tl.to(b, {scale:.93, duration:.1, yoyo:true, repeat:1}, press); tl.to(cur, {scale:.85, duration:.1, yoyo:true, repeat:1}, press);
+        tl.fromTo(el(box, 'tap', '', `top:${y+85}px`), {x:170, scale:.3, autoAlpha:1}, {x:170, scale:3.4, autoAlpha:0, duration:.6, ease:'power2.out', immediateRender:false}, press+.08);
+        tl.fromTo(b, {scale:1}, {scale:1.05, duration:.35, yoyo:true, repeat:3, ease:'sine.inOut', immediateRender:false}, press+.35);
+      }
     }
     if (D.brand.site) rise(el(box, 'site', esc(D.brand.site)), at+1.1);
   }
 };
 
 // scenes, transitions and captions
-const layouts = WIDE ? wideLayouts(title) : V;
-const WIPE = .5;
+const layouts = WIDE ? wideLayouts(title, mark) : V;
+const WIPE = STYLE === 'calm' ? .35 : .5;
 D.scenes.forEach((s, i) => {
   const at = s.start, next = D.scenes[i+1]?.start ?? END, len = next - at;
   const box = el(root, s.type === 'photo' && !s.card && !s.bare ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
   tl.set(box, {visibility:'visible'}, at); if (i < D.scenes.length-1) tl.set(box, {visibility:'hidden'}, next + .03);
   (layouts[s.type] || layouts.point)(inner, s, at, len);
   tl.fromTo(inner, {scale:1}, {scale:WIDE ? 1 + (MOVE.zoom - 1) * .4 : MOVE.zoom, duration:len, ease:'none'}, at);
-  const kind = ['zoom', 'fade'].includes(D.transition) ? D.transition : 'slide';
+  const kind = ['slide', 'zoom'].includes(D.transition) ? D.transition : 'fade';
   if (i < D.scenes.length-1) tl.to(box, {autoAlpha:0, duration:.22, ease:'power2.in', ...{slide:{x:-300}, zoom:{scale:1.45}, fade:{}}[kind]}, next - .2);
   if (i && kind === 'slide') {
     tl.fromTo(box, {x:420}, {x:0, duration:WIPE, ease:'expo.out', immediateRender:false}, at);
@@ -475,13 +504,13 @@ D.scenes.forEach((s, i) => {
     const end = j < groups.length-1 ? s.start + s.words.find(w => w.g === groups[j+1]).t : next;
     const c = el(caps, 'cap', `<b>${ws.map(w => `<span>${esc(w.w)}</span>`).join(' ')}</b>`);
     tl.set(c, {visibility:'visible'}, first); tl.set(c, {visibility:'hidden'}, Math.min(end, END) - .001);
-    if (STYLE !== 'minimal') tl.fromTo(c, {y:26, scale:STYLE === 'energetic' ? .6 : .94}, {y:0, scale:1, duration:.22, ease:STYLE === 'energetic' ? 'back.out(3.4)' : 'back.out(2)', immediateRender:false}, first);
+    if (STYLE !== 'calm') tl.fromTo(c, {y:26, scale:STYLE === 'energetic' ? .6 : .94}, {y:0, scale:1, duration:.22, ease:STYLE === 'energetic' ? 'back.out(3.4)' : 'back.out(2)', immediateRender:false}, first);
     ws.forEach((w, k) => {
       const span = c.firstChild.children[k], on = s.start + w.t;
       const off = k < ws.length-1 ? s.start + ws[k+1].t : Math.min(end, s.start + s.voice + .1);
       // widescreen captions read like subtitles: the spoken word only changes colour
-      tl.set(span, WIDE ? {color:'#FFC043'} : {backgroundColor:T.capbg, color:T.capfg, textShadow:'none'}, on);
-      if (off > on) tl.set(span, WIDE ? {color:'#ffffff'} : {backgroundColor:'rgba(0,0,0,0)', color:T.ink, textShadow:T.capshadow}, off);
+      tl.set(span, WIDE ? {color:'#FFC043'} : STYLE === 'calm' ? {color:T.hl} : {backgroundColor:T.capbg, color:T.capfg, textShadow:'none'}, on);
+      if (off > on) tl.set(span, WIDE ? {color:'#ffffff'} : STYLE === 'calm' ? {color:T.ink} : {backgroundColor:'rgba(0,0,0,0)', color:T.ink, textShadow:T.capshadow}, off);
     });
   });
 });

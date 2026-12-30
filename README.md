@@ -31,7 +31,7 @@ The app opens at http://127.0.0.1:8765.
 1. Set your name, logo, colours and monthly spending limit in **Brand & limits**.
 2. Paste a page link or text, pick Reel, Tutorial or Ad, the language and the length.
 A layout that is missing its text lines fills them from that scene's voiceover, or changes to the Icon layout. **Find a free picture** searches Wikimedia Commons for public domain and CC0 images; logos remain trademarks. When Claude writes a script, it also asks for pictures that match the scenes, whatever the subject, and up to three are added. Automatic picks are limited to logos and simple drawings, never photos. For a page link, the article's own pictures are used (up to 20, also when you paste the text or add your own): Claude sees the first 20 pictures of a video, puts each screenshot on its step and frames the option to choose. Pictures you upload are sent to Claude too, so leave out anything private. Use only pages and pictures you have the rights to.
-3. Edit the script, pick the format, the logo style and a background (your brand colours, Cyberin Navy, Light or Sky, or your own photo added in Settings), an animation style and scene transition, tick that you have checked the facts, and click **Make video**.
+3. Edit the script, pick the format, the logo style and a background (Blueprint and Paper are still; also your brand colours, Cyberin Navy, Light or Sky, or your own photo added in Settings), an animation style and scene transition, tick that you have checked the facts, and click **Make video**.
 
 YouTube videos can be up to 3 minutes. Screenshots appear in a browser window, and a JPEG photo with no zoom spot fills the screen.
 
@@ -41,6 +41,27 @@ YouTube videos can be up to 3 minutes. Screenshots appear in a browser window, a
 - **Each scene:** **Add picture** or **Change picture** opens the gallery. Every layout can show one and keep its text. To zoom in on part of a picture, use the **Screenshot or photo** layout.
 - **Highlight:** drag on a screenshot to draw a box round the option. Choose a rectangle or oval, make the box bigger or smaller, and set the zoom.
 - **See-through PNGs** are shown as they are, with nothing behind them. Tick **White card behind it** if a dark one is hard to see.
+
+## Screenshots and topics
+
+- Upload all your screenshots together. Claude puts the useful ones in step order, leaves out duplicates and unrelated pictures, and lists the steps that have no screenshot.
+- You can type just a topic. Claude then adds details from its own knowledge, so check every figure before publishing. 45 or 60 seconds works best.
+
+## Voice
+
+Two Google services can speak. **Gemini** voices use `GEMINI_API_KEY`. **Chirp 3 HD** voices appear in the Voice list once `GOOGLE_TTS_API_KEY` is set. To get that key, in [Google Cloud](https://console.cloud.google.com/) pick a project with billing, turn on **Cloud Text-to-Speech API**, then under **APIs & Services → Credentials** create an API key, leaving the service account option off, and restrict it to Cloud Text-to-Speech. Google charges by the character: the first 1 million a month are free, then $30 per million. Once connected, Chirp is the default. Reel Maker counts its own characters only, shows the count at the top, and hands over to the matching Gemini voice at 950,000 so the month stays free of Chirp charges.
+
+Calm is the default animation style: the background stays still and only the content moves.
+
+A video's voiceover is normally recorded in one request, and recordings are reused while the words, voice and video type stay the same, so changing only the look costs no request. A free Gemini key has a small daily allowance (10 requests a day for the main voice model when last checked). Turn on billing for the key if your team makes more videos than that.
+
+## Drawn styles
+
+Under **Animation style**, the **Drawn styles** (Blueprint, Sketchnote, Tablet sketch, Stick figures, Halftone dossier, Line-art cutaway, Screencast with mascot, Hologram HUD, Firefly dots and Isometric scene) make a video on one drawn sheet: the camera moves from drawing to drawing, words are lettered as they are spoken, and the whole sheet shows at the end. Blueprint also has a **Drawing effect** (lamp light, drafting tools, unrolling sheet, paper wear or none). For opening and icon scenes, Claude chooses a picture (website window, padlock, steps, big numbers and so on); change it or its words under the scene. A scene with a picture attached shows the picture instead, so remove it to get the drawing back. The drawing engine is `hf/drawn.js` and each look is described in `hf/looks.js`; the handwriting is Kalam (SIL Open Font License, in `hf/fonts/`). The style names follow the [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) gallery, but the drawing code here is Reel Maker's own. A drawn style chooses its own background, so the background and transition choices don't apply.
+
+## Drawings
+
+- Claude can give an opening or icon scene a drawing, such as a floor plan or how things connect, which sketches itself as the voice speaks. Edit its words under the scene, or remove it.
 
 ## Update
 Close every Reel Maker window, run `git pull`, then double-click `start.bat` (Mac: `start.command`) again. The running program does not change until it is restarted.
