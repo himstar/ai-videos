@@ -55,9 +55,23 @@ Calm is the default animation style: the background stays still and only the con
 
 A video's voiceover is normally recorded in one request, and recordings are reused while the words, voice and video type stay the same, so changing only the look costs no request. A free Gemini key has a small daily allowance (10 requests a day for the main voice model when last checked). Turn on billing for the key if your team makes more videos than that.
 
+## Video type
+
+Both panels ask for a **Video type** first, then show only the styles that belong to it:
+
+- **Sketch:** Calm, Smooth, Energetic and the ten drawn styles.
+- **Animation:** the cartoon, paper and puppet styles, and in the creator panel the 3D story.
+- **Images:** pictures fill the screen. The creator panel finds photos on Pexels or Pixabay; the business panel shows your own screenshots and photos, uploaded, chosen from the gallery or taken from the page link. A screenshot is shown whole over a soft copy of itself, and highlights still zoom in.
+
+The choice is remembered on each browser; in the creator panel the channel's usual style is picked. You can change the type in the editor too, except to or from a 3D story, which has its own kind of script.
+
 ## Drawn styles
 
-Under **Animation style**, the **Drawn styles** (Blueprint, Sketchnote, Tablet sketch, Stick figures, Halftone dossier, Line-art cutaway, Screencast with mascot, Hologram HUD, Firefly dots and Isometric scene) make a video on one drawn sheet: the camera moves from drawing to drawing, words are lettered as they are spoken, and the whole sheet shows at the end. Blueprint also has a **Drawing effect** (lamp light, drafting tools, unrolling sheet, paper wear or none). For opening and icon scenes, Claude chooses a picture (website window, padlock, steps, big numbers and so on); change it or its words under the scene. A scene with a picture attached shows the picture instead, so remove it to get the drawing back. The drawing engine is `hf/drawn.js` and each look is described in `hf/looks.js`; the handwriting is Kalam (SIL Open Font License, in `hf/fonts/`). The style names follow the [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) gallery, but the drawing code here is Reel Maker's own. A drawn style chooses its own background, so the background and transition choices don't apply.
+With **Video type → Sketch**, the **Drawn styles** (Blueprint, Sketchnote, Tablet sketch, Stick figures, Halftone dossier, Line-art cutaway, Screencast with mascot, Hologram HUD, Firefly dots and Isometric scene) make a video on one drawn sheet: the camera moves from drawing to drawing, words are lettered as they are spoken, and the whole sheet shows at the end. Blueprint also has a **Drawing effect** (lamp light, drafting tools, unrolling sheet, paper wear or none). For opening and icon scenes, Claude chooses a picture (website window, padlock, steps, big numbers and so on); change it or its words under the scene. A scene with a picture attached shows the picture instead, so remove it to get the drawing back. The drawing engine is `hf/drawn.js` and each look is described in `hf/looks.js`; the handwriting is Kalam (SIL Open Font License, in `hf/fonts/`). The style names follow the [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) gallery, but the drawing code here is Reel Maker's own. A drawn style chooses its own background, so the background and transition choices don't apply.
+
+**Video type → Animation** has two groups: **Cartoon** (Flat vector, 80s cartoon sunset, Stick figure under a lamp) and **Paper and puppets** (Cut-out collage, Red papercut, Pop-up book, Shadow puppets). They use the same drawings in filled shapes and coloured paper, on a fixed backdrop that changes scene by scene; in two of them a jointed figure walks in and points at the drawing. They are in `hf/toon.js`. The looks are based on Deenu Khan's [animation-styles](https://github.com/deenukhan/animation-styles) (MIT, licence in `hf/LICENSE-animation-styles.txt`). That project runs on Remotion, which needs a paid licence for larger companies, so Reel Maker draws the looks with its own code and does not use Remotion.
+
+Drawn, cartoon and paper videos are photographed frame by frame by `hf/paper.mjs` on the graphics chip (page: `hf/drawn.html`); the other styles use HyperFrames.
 
 ## Drawings
 
@@ -124,9 +138,17 @@ so every video has something of your own in it. Check the sources and facts befo
 
 Instagram asks for its AI label on reels with a realistic AI voice.
 
+## 3D stories (creator panel)
+
+Choose **Video type → Animation**, then **3D story**, and Claude writes the narration and sets a small stage for every scene: a place, the time of day, the weather, and people, animals and objects. Each video is drawn in 3D on this computer, so there is no extra charge beyond the script and voice.
+
+In the editor every scene has its own **Place**, **Time of day**, **Weather**, **Building in the distance**, **View**, **Camera** (slow dolly in, slow dolly out, slow pan or still), **Background focus** (soft or everything sharp), up to three people or animals (who, doing, clothes, holding) and up to three objects. The preview shows each change at once. The camera moves slowly in by default, holding the character sharp against a soft background, and people shift their weight and swing their arms as they walk. In the close-up view, a headline is written on a book, letter, sign, phone, computer or paper boat.
+
+Only the ready-made pieces can appear: 11 places, 12 people, 24 animals and 40 objects. They are built in `hf/paper/`: `places.js` (land, sky, water, buildings), `models.js` (houses, trees and modelled objects), `cast.js` (animals), `people.js` (people, and how they walk, gesture, talk and look), `motion.js` (springs, footsteps, blinking and speech timing), `pen.js` (shared drawing helpers), `props.js` (objects), `relief.js` (sculpts a drawing into a rounded model) and `mats.js` (the surfaces: colour, bumps, roughness and metal for wood, clay, cloth, stone and so on, made by code when the page opens, so no texture files are downloaded), and `stories.py` lists their names and tells Claude how to use them. The engine is [three.js](https://threejs.org) (MIT, kept in `hf/paper/three/`). `lib.js`, `sheet.js`, `post.js` and `stage.js` are adapted from the MIT-licensed demo code of [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar); its licence is beside them. A computer with a graphics chip makes these videos much faster.
+
 ## Picture stories (creator panel)
 
-Choose **Full-screen photos** to fill each scene with a photo that slowly moves. This needs a free key from
+Choose **Video type → Images** to fill each scene with a photo that slowly moves. This needs a free key from
 [Pexels](https://www.pexels.com/api/) (or [Pixabay](https://pixabay.com/api/docs/)) in `.env`:
 `PEXELS_API_KEY=` or `PIXABAY_API_KEY=`. Neither licence requires a credit; the photographers are thanked
 in the caption anyway, and that line can be deleted. Don't use a photo of a recognisable person in a way that

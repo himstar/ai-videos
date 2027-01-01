@@ -2,6 +2,7 @@
 import base64, json, random, time
 from typing import List, Literal
 import anthropic
+import stories
 import channels, config
 from pydantic import BaseModel, ValidationError
 from config import MODELS, UserError, check_cap, key, settings, spend
@@ -153,6 +154,10 @@ Also return
 - hashtags: 4-6, without the # sign.
 - check: statements a person must verify before publishing: prices, offers, dates, statistics, health, money or legal claims, and anything the source states without support. Quote them briefly in English. Empty if there are none."""
 
+# the paper stories have their own instructions, but the narration follows the same rules
+VOICE = SYSTEM[SYSTEM.index('Voiceover ("say")'):SYSTEM.index('On-screen text ("title" etc.)')].strip()
+HINDI = SYSTEM[SYSTEM.index("Hindi scripts"):SYSTEM.index("Also return")].strip()
+
 KIND = {
     "story": "a short story told out loud: open on the moment of tension, tell it in order with one clear turn, and end on what it means. Mostly 'point' scenes with drawings or pictures; use 'list', 'compare' or 'stat' only if the story truly needs them.",
     "reel": "an engaging reel that teaches or informs. The call to action is light: save, share, follow or read more.",
@@ -191,11 +196,12 @@ def price(r, model):
     return (u.input_tokens * pin + u.output_tokens * pout) / 1e6 + searches * .01   # web search is $10 per 1,000
 
 
-def write(source, title, kind, lang, seconds, shape, note, pictures, topic=False, channel=None, view="", story=False):
+def write(source, title, kind, lang, seconds, shape, note, pictures, topic=False, channel=None, view="", story=False, paper=False, own=False):
     k = key("ANTHROPIC_API_KEY")
     if not k: raise UserError("Claude isn't connected yet. Add your Claude API key, or start with a blank script.")
     check_cap()
     system = SYSTEM.replace("FACTS", FROM_TOPIC if topic else FROM_SOURCE)
+    if paper: system = stories.SYSTEM.replace("FACTS", stories.FROM_IDEA if topic else FROM_SOURCE).replace("VOICE", VOICE).replace("HINDI", HINDI)
     who = f"Business: {settings()['brand']['name']}\n"
     if channel:
         label, care = channels.CATEGORIES[channel["category"]][0], channels.CATEGORIES[channel["category"]][4]
@@ -205,8 +211,9 @@ def write(source, title, kind, lang, seconds, shape, note, pictures, topic=False
                + (f"The creator's own view. It must come through in the script, in the creator's voice and with its meaning unchanged, as its own scene or woven in: {view}\n" if view else ""))
     cfg = settings(); model = cfg["model"] if cfg["model"] in MODELS else "claude-opus-5-6"
     letters = int(seconds * (12.5 if lang == "hi" else 14))
+    what = "a short story told out loud: open on the moment of tension, tell it in order with one clear turn, and end on what it means." if kind == "story" else "a short film that informs through a small story or a string of moments, not a lecture." if paper else ""
     prompt = (f"<source title={title!r}>\n{source}\n</source>\n\n"
-              f"Write {KIND[kind]}\nLanguage: {'Hindi' if lang == 'hi' else 'Indian English'}\n"
+              f"Write {what if paper else KIND[kind]}\nLanguage: {'Hindi' if lang == 'hi' else 'Indian English'}\n"
               f"Format: {'widescreen 16:9 YouTube video; do not call it a reel' if shape == 'wide' else 'vertical 9:16 reel'}\n"
               f"Length: about {seconds} seconds, so the 'say' text should total roughly {letters} characters.\n"
               + who
@@ -216,15 +223,18 @@ def write(source, title, kind, lang, seconds, shape, note, pictures, topic=False
               + (f"Request from our team: {note}\n" if note else "")
               + ("This video is a picture story: each scene fills the screen with a photo. Make every scene before the closing type 'hook' or 'point' with no shapes and piece 'none', "
                  "and give each a 'picture' of 2 to 4 plain English words that a stock photo library would find and that fits that moment: a place, object, animal, sky, weather, hands or a silhouette. "
-                 "Stock libraries lean European, so when a place, house, street, food, clothing or people are part of the picture and the story is set in India, start the words with 'Indian'. Never a named person, brand or film character, and no two the same. These picture rules replace the ones above.\n" if story else ""))
+                 "Stock libraries lean European, so when a place, house, street, food, clothing or people are part of the picture and the story is set in India, start the words with 'Indian'. Never a named person, brand or film character, and no two the same. These picture rules replace the ones above.\n" if story else "")
+              + ("This video is led by the pictures above, which fill the screen. Use a 'photo' scene for every picture that fits the topic, including the opening when one suits it, and write the script around them. "
+                 "Every other scene has no shapes, piece 'none' and picture ''. Never describe something as visible unless a picture shows it.\n" if own else ""))
     r = ask(k, model=model, max_tokens=16000, system=system, messages=[{"role": "user", "content": looks(pictures) + [{"type": "text", "text": prompt}]}],
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": anthropic.transform_schema(Script)}})
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": anthropic.transform_schema(stories.Story if paper else Script)}})
     cost = price(r, model)
     spend(claude_usd=cost, scripts=1)
     if r.stop_reason == "refusal": raise UserError("Claude declined to write about this content. Try different source text.")
     try:
         if r.stop_reason != "end_turn": raise ValueError(r.stop_reason)
-        out = Script.model_validate_json("".join(b.text for b in r.content if b.type == "text")).model_dump()
+        out = (stories.Story if paper else Script).model_validate_json("".join(b.text for b in r.content if b.type == "text")).model_dump()
+        if paper: out.update(scenes=stories.scenes(out), pictures=[], missing=[])
     except (ValidationError, ValueError): raise UserError("Claude's script came back incomplete. Please try again.")
     out["cost"] = round(cost, 4); out["model"] = r.model
     return out

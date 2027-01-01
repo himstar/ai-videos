@@ -2,7 +2,7 @@
 import hmac, html, json, os, re, secrets, shutil, sys, threading, time, traceback, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import auth, channels, config, gallery, pages, pictures, stock, thumbs, video, writer, youtube
+import auth, channels, config, gallery, pages, pictures, stock, thumbs, video, writer, youtube, stories
 from fit import fit
 from config import DATA, MODELS, ROOT, UserError, key, save_settings, settings, usage
 
@@ -11,8 +11,9 @@ HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 TYPES = {"js": "text/javascript; charset=utf-8", "html": "text/html; charset=utf-8", "mp4": "video/mp4", "jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "ttf": "font/ttf"}
 # the looks drawn on one sheet (hf/looks.js); the rest are slides
 DRAWN = ("blueprint", "sketchnote", "ipad-sketch", "stick-explainer", "halftone-dossier", "hardcore-info", "living-screencast",
-         "hologram-hud", "firefly-pointillism", "isometric-picture-book")
-LOOKS = {"background": ("paper", "blueprint", "brand", "navy", "light", "sky", "photo"), "style": ("calm", "smooth", "energetic", "pictures", *DRAWN), "effect": ("lamp", "tools", "unroll", "wear", "none"), "transition": ("fade", "slide", "zoom"),
+         "hologram-hud", "firefly-pointillism", "isometric-picture-book",
+         "flat-vector", "cel-sunset", "stick-lamp", "cut-out", "papercut", "pop-up", "shadow-puppet")   # these seven are in hf/toon.js
+LOOKS = {"background": ("paper", "blueprint", "brand", "navy", "light", "sky", "photo"), "style": ("calm", "smooth", "energetic", "pictures", "paper-story", *DRAWN), "effect": ("lamp", "tools", "unroll", "wear", "none"), "transition": ("fade", "slide", "zoom"),
          "shape": ("reel", "wide"), "logo": ("clear", "auto", "card", "white", "none")}  # first is the default
 NEEDS = {"list": 2, "compare": 2, "stat": 1, "steps": 2, "message": 1}  # least number of text items
 JOBS, ONE_AT_A_TIME = {}, threading.Lock()
@@ -23,7 +24,8 @@ def folder(pid):
     return config.data() / pid
 
 
-PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/sketch.js": "hf/sketch.js", "/looks.js": "hf/looks.js", "/drawn.js": "hf/drawn.js", "/fonts/Kalam-Regular.ttf": "hf/fonts/Kalam-Regular.ttf", "/fonts/Kalam-Bold.ttf": "hf/fonts/Kalam-Bold.ttf", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js"}
+PAGES = {"/": "web/index.html", "/scene.html": "hf/template.html", "/icons.js": "hf/icons.js", "/wide.js": "hf/wide.js", "/sketch.js": "hf/sketch.js", "/looks.js": "hf/looks.js", "/toon.js": "hf/toon.js", "/drawn.js": "hf/drawn.js", "/fonts/Kalam-Regular.ttf": "hf/fonts/Kalam-Regular.ttf", "/fonts/Kalam-Bold.ttf": "hf/fonts/Kalam-Bold.ttf", "/fonts/Parkinsans.ttf": "hf/fonts/Parkinsans.ttf", "/gsap.min.js": "hf/node_modules/gsap/dist/gsap.min.js",
+         "/paper.html": "hf/paper/page.html", **{f"/{f.relative_to(ROOT / 'hf').as_posix()}": f.relative_to(ROOT).as_posix() for f in (ROOT / "hf" / "paper").rglob("*.js")}}
 
 
 def photos(d): return sorted((p for p in d.glob("photo-*.*")), key=lambda p: int(p.stem.split("-")[1]))
@@ -110,7 +112,7 @@ def clean(p, d):
         mark = "oval" if s.get("mark") == "oval" else "box"
         zoom = min(4.0, max(0.0, float(s.get("zoom") or 0)))
         if not video.END.search(say): say += "।" if p["lang"] == "hi" else "."
-        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom, "shapes": drawing(s.get("shapes")) if t in ("hook", "point") else [], "art": art(s.get("art") if t in ("hook", "point") else None)})
+        scenes.append({"type": t, "title": title, "say": say, "icon": s.get("icon") if s.get("icon") in writer.ICONS else "star", "big": big, "items": items, "tap": int(s.get("tap") or 0), "photo": photo, "card": card, "pic": pic, "focus": focus, "bare": bare, "mark": mark, "zoom": zoom, "shapes": drawing(s.get("shapes")) if t in ("hook", "point") else [], "art": art(s.get("art") if t in ("hook", "point") else None), "stage": stories.stage(s.get("stage"))})
     if sum(len(s["say"]) for s in scenes) > letters: raise UserError(f"The voiceover is too long. Keep this video under about {'4 minutes' if wide else '90 seconds'}.")
     channel = channels.get(p.get("channel")) if config.panel() == "creator" else None
     return {**brand(channel), "name": str(p.get("name") or "Untitled")[:80], "kind": p["kind"], "lang": p["lang"], "voice": voice, "scenes": scenes,
@@ -213,6 +215,7 @@ def chapters(done):
     marks, out = done.get("marks") or [], []
     if done.get("shape") != "wide": return ""
     for start, title in marks:
+        if out and not title: continue
         if not out or (start - out[-1][0] >= 10 and done["seconds"] - start >= 10): out.append((start if out else 0, re.sub(r"^\d+[.)]\s*", "", title) or "Start"))
     return "\n".join(f"{int(t) // 60}:{int(t) % 60:02d} {name}" for t, name in out) if len(out) >= 3 else ""
 
@@ -276,7 +279,7 @@ def state():
     return {"panel": config.panel(), "channels": channels.listing() if creator else [],
             "categories": [{"id": k, "label": v[0], "search": v[1]} for k, v in channels.CATEGORIES.items()] if creator else [],
             "stock": stock.connected(), "stale": code() != STARTED, "youtube": {"ready": youtube.ready(), "connected": youtube.connected()}, "login": bool(auth.TOKEN), "claude": bool(key("ANTHROPIC_API_KEY")), "gemini": bool(key("GEMINI_API_KEY")), "usage": {**usage(), "chirp_chars": config.chirp_used()}, "settings": s, "look": brand(), "models": list(MODELS),
-            "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.voices().items()], "chirp": {"on": bool(key(video.CHIRP_KEY)), "limit": video.CHIRP_STOP}, "icons": sorted(writer.ICONS), "recent": done}
+            "voices": [{"id": k, "lang": v[0], "label": v[1]} for k, v in video.voices().items()], "chirp": {"on": bool(key(video.CHIRP_KEY)), "limit": video.CHIRP_STOP}, "icons": sorted(writer.ICONS), "pieces": stories.PIECES if creator else {}, "recent": done}
 
 
 def post(path, q, body):
@@ -354,16 +357,18 @@ def post(path, q, body):
         if not link and not ours and len(text) < 10: raise UserError("Paste a link, some text or screenshots, or type a topic.")
         cut = cut or len(text) > pages.LIMIT
         shape = "wide" if p.get("shape") == "wide" else "reel"
-        seen = looked_at(photos(d)[:40], ours, near, names)   # each picture Claude looks at adds to the cost
-        if len(photos(d)) > len(seen): notes.append(f"Claude looked at the first {len(seen)} pictures. Choose any of the others yourself.")
+        paper = bool(channel) and p.get("visuals") == "paper"
+        if paper and photos(d): notes.append("A 3D story is drawn from ready-made pieces, so your pictures weren't used.")
+        seen = [] if paper else looked_at(photos(d)[:40], ours, near, names)   # each picture Claude looks at adds to the cost
+        if len(photos(d)) > len(seen) and not paper: notes.append(f"Claude looked at the first {len(seen)} pictures. Choose any of the others yourself.")
         seconds = min(200 if shape == "wide" else 75, max(15, int(p.get("seconds") or 30)))
         if topic:
             notes.append("You gave only a topic, so Claude added details from its own knowledge. Check every figure before publishing.")
             if seconds < 45: notes.append("Choose 45s or 60s next time: a topic like this has more to say than a short video can hold.")
         source = text[:pages.LIMIT] or "No text was given. The uploaded screenshots are the source."
-        story = bool(channel) and p.get("visuals") == "pictures"
-        if story and not stock.connected(): raise UserError("Picture stories need a free Pexels or Pixabay key in the .env file. Choose Drawings for now.")
-        out = writer.write(source, title, p["kind"], p["lang"], seconds, shape, str(p.get("note") or "")[:500], seen, topic, channel, view, story)
+        full = p.get("visuals") == "pictures"; story = full and bool(channel) and bool(stock.connected()); own = full and not story   # found photos are for the creator panel; the business shows its own
+        if own and not photos(d): raise UserError("Images uses your own pictures, and none were found. Add screenshots or photos, or pick Sketch or Animation.")
+        out = writer.write(source, title, p["kind"], p["lang"], seconds, shape, str(p.get("note") or "")[:500], seen, topic, channel, view, story, paper, own)
         if channel:   # the closing is the channel's own, whatever the script said
             if out["scenes"] and out["scenes"][-1]["type"] == "cta": out["scenes"].pop()
             out["scenes"].append(channels.closing(channel, p["lang"]))
@@ -375,11 +380,16 @@ def post(path, q, body):
             if credits:   # not required by either licence, but kind, and Pexels asks for it where possible
                 line = "Photos: " + "; ".join(f"{', '.join(names)} ({source})" for source, names in credits.items())
                 out["caption"] = f"{out['caption']}\n{line}".strip(); notes.append("Photographers are thanked at the end of the caption. You may delete that line.")
-            out["style"] = "pictures"
+        if own:   # the script is told not to draw here; this makes sure
+            for s in out["scenes"]: s["shapes"], s["art"] = [], {"piece": "none", "labels": [], "cue": "", "stamp": ""}
+            bare = [i for i, s in enumerate(out["scenes"][:-1], 1) if s["type"] in ("hook", "point") and not s.get("pic")]
+            if bare: notes.append(f"No picture of yours fitted scene {', '.join(map(str, bare))}. Use Add picture there to fill the screen.")
+        if full: out["style"] = "pictures"
+        if paper: out["style"] = "paper-story"
         out["scenes"] = [fit(s, len(photos(d)), i)[0] for i, s in enumerate(out["scenes"], 1)]
         notes += picture_notes(out, seen, ours, names)
         found = []
-        if p.get("find_picture") and not story: found = illustrate(d, out["scenes"])
+        if p.get("find_picture") and not full and not paper: found = illustrate(d, out["scenes"])
         return {**out, "photos": [x.name for x in photos(d)], "cards": [x.name for x in photos(d) if pictures.card(x)],
                 "bares": [x.name for x in photos(d) if pictures.cutout(x)], "found": found, "cut": cut, "notes": notes}
     if path == "/api/fit":

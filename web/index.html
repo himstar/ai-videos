@@ -81,6 +81,7 @@ dialog{margin:auto;border:1px solid var(--line);border-radius:12px;padding:24px;
 .draw img{display:block;max-width:100%;max-height:340px;cursor:crosshair;touch-action:none;user-select:none}
 .draw i{position:absolute;border:3px solid #ffb020;border-radius:4px;box-shadow:0 0 0 1px #000,0 0 0 2000px rgba(0,0,0,.28);pointer-events:none}.draw i.oval{border-radius:50%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.tools select{width:auto;min-height:28px;padding:3px 8px;font-size:12px}
+.stage{display:grid;gap:12px;justify-items:start}.stage>.two,.stage>.who{width:100%}.who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:8px}@media(max-width:860px){.who{grid-template-columns:1fr 1fr}}
 .picrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .checker,.picrow img,.thumb img{background:repeating-conic-gradient(#d9d9d9 0 25%,#fff 0 50%) 0 0/16px 16px}
 .picrow img{width:64px;height:48px;object-fit:contain;border:1px solid var(--line);border-radius:6px}
@@ -115,20 +116,22 @@ body.creator .brand-only,body:not(.creator) .creator-only{display:none!important
       <label class="f">Page link<input id="url" type="url" placeholder="https://yoursite.com/article"></label>
       <div class="or">or</div>
       <label class="f">Paste the text, or just type a topic<textarea id="text" rows="6" placeholder="An article, offer or steps. Or a topic, such as: How to plan a good home in 540 sq ft"></textarea></label>
-      <fieldset class="creator-only"><legend>Visuals</legend><div class="seg"><label><input type="radio" name="visuals" value="drawings" checked><span>Drawings</span></label><label><input type="radio" name="visuals" value="pictures"><span>Full-screen photos</span></label></div>
-        <p class="small soft" id="stockHint"></p></fieldset>
+      <fieldset><legend>Video type</legend><div class="seg"><label><input type="radio" name="vtype" value="sketch" checked><span>Sketch</span></label><label><input type="radio" name="vtype" value="animation"><span>Animation</span></label><label><input type="radio" name="vtype" value="images"><span>Images</span></label></div></fieldset>
+      <label class="f" id="startLook">Style<select id="startStyle"></select></label>
+      <p class="small soft" id="typeHint"></p>
       <label class="f creator-only">Your view, in your own words<textarea id="view" rows="2" maxlength="400" placeholder="What do you think about it? One or two lines go into the video"></textarea></label>
       <label class="f creator-only">Sources to check, one per line<textarea id="sources" rows="2" placeholder="Filled in when you use an idea"></textarea></label>
-      <details><summary>Screenshots, photos and extra instructions</summary><div class="stack">
+      <details id="more"><summary>Screenshots, photos and extra instructions</summary><div class="stack">
         <label class="f">Anything Claude should know?<input id="note" maxlength="500" placeholder="Focus on the monsoon offer"></label>
         <label class="f">Screenshots or pictures. Add them all, and Claude picks the ones that fit<input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+        <div><button type="button" id="fromGal">Choose from gallery</button></div>
         <div id="mine" class="chosen"></div>
         <label><input type="checkbox" id="pagePhoto" checked>Use the pictures from the page link</label>
-        <label><input type="checkbox" id="findPic" checked>Find free pictures for scenes that need one</label>
+        <label id="findPicBox"><input type="checkbox" id="findPic" checked>Find free pictures for scenes that need one</label>
       </div></details>
     </div>
     <div class="panel stack">
-      <fieldset><legend>Type</legend><div class="seg"><label><input type="radio" name="kind" value="reel" checked><span id="reelName">Reel</span></label><label class="creator-only"><input type="radio" name="kind" value="story"><span>Story</span></label><label><input type="radio" name="kind" value="tutorial"><span>Tutorial</span></label><label class="brand-only"><input type="radio" name="kind" value="ad"><span>Ad</span></label></div></fieldset>
+      <fieldset><legend>Purpose</legend><div class="seg"><label><input type="radio" name="kind" value="reel" checked><span id="reelName">Reel</span></label><label class="creator-only"><input type="radio" name="kind" value="story"><span>Story</span></label><label><input type="radio" name="kind" value="tutorial"><span>Tutorial</span></label><label class="brand-only"><input type="radio" name="kind" value="ad"><span>Ad</span></label></div></fieldset>
       <fieldset><legend>Language</legend><div class="seg"><label><input type="radio" name="lang" value="en" checked><span>English</span></label><label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label></div></fieldset>
       <fieldset><legend>Format</legend><div class="seg"><label><input type="radio" name="shape" value="reel" checked><span>Reel 9:16</span></label><label><input type="radio" name="shape" value="wide"><span>YouTube 16:9</span></label></div></fieldset>
       <fieldset><legend>Length</legend><div class="seg"><label><input type="radio" name="sec" value="20"><span>20s</span></label><label><input type="radio" name="sec" value="30" checked><span>30s</span></label><label><input type="radio" name="sec" value="45"><span>45s</span></label><label><input type="radio" name="sec" value="60"><span>60s</span></label><label class="long" hidden><input type="radio" name="sec" value="90"><span>90s</span></label><label class="long" hidden><input type="radio" name="sec" value="120"><span>2m</span></label><label class="long" hidden><input type="radio" name="sec" value="180"><span>3m</span></label></div></fieldset>
@@ -158,8 +161,10 @@ body.creator .brand-only,body:not(.creator) .creator-only{display:none!important
         <label class="f brand-only">Logo<select id="logo"><option value="clear">As uploaded, no background</option><option value="auto">White behind it if hard to see</option><option value="card">White background</option><option value="white">All white, no background</option><option value="none">Blank (no logo or name)</option></select></label>
       </div>
       <label class="f">Background<select id="background"><option value="paper">Paper, still</option><option value="blueprint">Blueprint, still</option><option value="brand">Dark, your brand colours</option><option value="navy">Cyberin Navy</option><option value="light">Cyberin Light</option><option value="sky">Cyberin Sky</option><option value="photo">Your own photo</option></select></label>
+      <label class="f">Video type<select id="vtype"><option value="sketch">Sketch</option><option value="animation">Animation</option><option value="images">Images</option></select></label>
+      <p class="small soft" id="vtypeHint" hidden></p>
       <div class="two">
-        <label class="f">Animation style<select id="style"><option value="calm">Calm</option><option value="smooth">Smooth</option><option value="energetic">Energetic</option><option value="pictures">Picture story</option><optgroup label="Drawn styles" id="drawnStyles"><option value="blueprint">Blueprint</option><option value="sketchnote">Sketchnote</option><option value="ipad-sketch">Tablet sketch</option><option value="stick-explainer">Stick figures</option><option value="halftone-dossier">Halftone dossier</option><option value="hardcore-info">Line-art cutaway</option><option value="living-screencast">Screencast with mascot</option><option value="hologram-hud">Hologram HUD</option><option value="firefly-pointillism">Firefly dots</option><option value="isometric-picture-book">Isometric scene</option></optgroup></select></label>
+        <label class="f">Style<select id="style"><option data-type="sketch" value="calm">Calm</option><option data-type="sketch" value="smooth">Smooth</option><option data-type="sketch" value="energetic">Energetic</option><option data-type="images" value="pictures">Full-screen pictures</option><option data-type="animation" value="paper-story">3D story</option><optgroup label="Drawn styles" data-type="sketch"><option value="blueprint">Blueprint</option><option value="sketchnote">Sketchnote</option><option value="ipad-sketch">Tablet sketch</option><option value="stick-explainer">Stick figures</option><option value="halftone-dossier">Halftone dossier</option><option value="hardcore-info">Line-art cutaway</option><option value="living-screencast">Screencast with mascot</option><option value="hologram-hud">Hologram HUD</option><option value="firefly-pointillism">Firefly dots</option><option value="isometric-picture-book">Isometric scene</option></optgroup><optgroup label="Cartoon" data-type="animation"><option value="flat-vector">Flat vector</option><option value="cel-sunset">80s cartoon sunset</option><option value="stick-lamp">Stick figure under a lamp</option></optgroup><optgroup label="Paper and puppets" data-type="animation"><option value="cut-out">Cut-out collage</option><option value="papercut">Red papercut</option><option value="pop-up">Pop-up book</option><option value="shadow-puppet">Shadow puppets</option></optgroup></select></label>
         <label class="f">Scene transition<select id="transition"><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="fade">Fade</option></select></label>
       </div>
       <label class="f" id="effectBox" hidden>Drawing effect<select id="effect"><option value="lamp">Lamp light</option><option value="tools">Drafting tools</option><option value="unroll">Unrolling sheet</option><option value="wear">Paper wear</option><option value="none">None</option></select></label>
@@ -252,7 +257,7 @@ async function api(path,body,raw){
   const j=await r.json();if(!r.ok)throw Error(r.status===404&&j.error==='Not found.'?'Reel Maker needs a restart. Close its window, start it again, then reload this page.':j.error);return j}
 const fail=e=>{$('alert').textContent=e.message;$('alert').hidden=false;$('alert').scrollIntoView({block:'center'})},calm=()=>$('alert').hidden=true;
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
-function show(s){S=s;$('out').hidden=!s.login;creatorPanel();const u=s.usage;$('spent').textContent=`$${(u.claude_usd+u.voice_usd).toFixed(2)} of $${s.settings.monthly_cap_usd.toFixed(2)} this month`+(s.chirp.on?` · Chirp ${(u.chirp_chars||0).toLocaleString('en-IN')} of ${s.chirp.limit.toLocaleString('en-IN')} free characters`:'');
+function show(s){S=s;$('out').hidden=!s.login;creatorPanel();startType();const u=s.usage;$('spent').textContent=`$${(u.claude_usd+u.voice_usd).toFixed(2)} of $${s.settings.monthly_cap_usd.toFixed(2)} this month`+(s.chirp.on?` · Chirp ${(u.chirp_chars||0).toLocaleString('en-IN')} of ${s.chirp.limit.toLocaleString('en-IN')} free characters`:'');
   $('meter').style.width=Math.min(100,(u.claude_usd+u.voice_usd)/(s.settings.monthly_cap_usd||1)*100)+'%';
   $('old').hidden=s.stale===false;$('noclaude').hidden=s.claude;$('write').disabled=!s.claude;$('recentBox').hidden=!s.recent.length;
   $('recent').replaceChildren(...s.recent.map(r=>el('div',{className:'clip'+(r.shape==='wide'?' wide':'')},el('video',{src:`/files/${r.id}/video.mp4#t=1.5`,controls:true,preload:'metadata'}),el('div',{},el('a',{href:`/files/${r.id}/video.mp4?name=${encodeURIComponent(r.name)}`,textContent:r.name,title:'Download'}),el('span',{className:'soft small',textContent:`${r.kind[0].toUpperCase()+r.kind.slice(1)} · ${r.lang==='hi'?'Hindi':'English'} · ${r.shape==='wide'?'YouTube':'Reel'} · ${Math.round(r.seconds)} sec`}),el('button',{type:'button',textContent:'Publish',onclick:()=>publish(r.id)})))))}
@@ -298,6 +303,30 @@ $('ytConnect').onclick=async()=>{const tab=window.open('about:blank','_blank');
   try{const r=await api('/api/youtube/connect',{});if(tab){tab.opener=null;tab.location=r.url}else location.href=r.url;$('ytState').textContent='Finish in the Google tab, then reload this page.'}catch(e){tab?.close();$('ytState').textContent=e.message}};
 $('ytCut').onclick=async()=>{if(!confirm('Disconnect YouTube?'))return;show(await api('/api/youtube/disconnect',{}));youtubeSettings()};
 
+// three types of video, each with its own styles. The full list is kept here; the menus show one type at a time
+const STYLES=[...$('style').children].map(x=>x.cloneNode(true)),FIRST={sketch:'calm',animation:'flat-vector',images:'pictures'};
+const entry=v=>STYLES.find(x=>x.value===v||[...x.children].some(o=>o.value===v));
+const typeOf=v=>(entry(v||'calm')||STYLES[0]).dataset.type;
+const library=()=>isCreator()&&S.stock.length>0;   // full-screen photos can be found for the creator panel; the business uses its own
+function fillStyles(menu,type,story){menu.replaceChildren(...STYLES.filter(x=>(!type||x.dataset.type===type)&&(x.value==='paper-story'?isCreator()&&story!=='never':story!=='only')).map(x=>x.cloneNode(true)))}
+function rememberLook(v){remember('look',v);remember('type',typeOf(v));remember('look-'+typeOf(v),v)}
+function lastLook(type,editor){const v=saved('look-'+type)||saved('look');return v&&entry(v)&&typeOf(v)===type&&!(v==='paper-story'&&(editor||!isCreator()))?v:FIRST[type]}
+function setType(type,style){document.querySelector(`input[name=vtype][value=${type}]`).checked=true;fillStyles($('startStyle'),type);$('startStyle').value=style||lastLook(type);typeHints()}
+function typeHints(){const t=pick('vtype'),v=$('startStyle').value,link=n=>el('a',{href:n==='Pexels'?'https://www.pexels.com':'https://pixabay.com',target:'_blank',rel:'noopener noreferrer',textContent:n});
+  $('startLook').hidden=t==='images';$('findPicBox').hidden=t!=='sketch'||isDrawn(v);
+  $('typeHint').replaceChildren(...(t==='sketch'?['Headlines, icons and drawings that appear as the voice speaks.']
+    :v==='paper-story'?['A small 3D world for every scene, with people, animals and places. Your own pictures aren\'t used.']
+    :t==='animation'?['Cartoon and paper drawings in moving scenes.']
+    :library()?['A photo fills the screen in every scene. Photos provided by ',...S.stock.flatMap((n,i)=>[i?' and ':'',link(n)]),'. Your own pictures are used first.']
+    :['Your own screenshots and photos fill the screen. Add them below, or use a page link that has pictures.',...(isCreator()?[' To have photos found for you, add a free Pexels key to the .env file, then reload.']:[])]));
+  if(t==='images'&&!library())$('more').open=true}
+const startStyle=()=>$('startStyle').value;
+const visuals=()=>startStyle()==='paper-story'?'paper':pick('vtype')==='images'?'pictures':'drawings';
+let typed=false;
+function startType(){if(!typed&&!isCreator()){const t=saved('type')||typeOf(saved('look'));setType(FIRST[t]?t:'sketch')}else if(!typed&&!S.channels.length)setType('sketch');else typeHints();typed=true}
+document.querySelectorAll('input[name=vtype]').forEach(x=>x.onchange=()=>{setType(x.value);rememberLook(startStyle())});
+$('startStyle').onchange=()=>{rememberLook(startStyle());typeHints()};
+
 // the creator panel: channels and topic ideas in place of the business's name and logo
 let dressed=false;
 function creatorPanel(){const on=isCreator();document.body.classList.toggle('creator',on);
@@ -310,18 +339,18 @@ function creatorPanel(){const on=isCreator();document.body.classList.toggle('cre
   if(channel(chosen))$('channel').value=chosen;
   $('channel').hidden=$('chEdit').disabled=!S.channels.length;$('getIdeas').disabled=!S.claude;
   if(!$('category').options.length)$('category').replaceChildren(...S.categories.map(c=>el('option',{value:c.id,textContent:c.label})));
-  const has=S.stock.length>0;document.querySelector('input[name=visuals][value=pictures]').disabled=!has;
-  $('stockHint').replaceChildren(...(has?['Photos provided by ',...S.stock.flatMap((n,i)=>[i?' and ':'',el('a',{href:n==='Pexels'?'https://www.pexels.com':'https://pixabay.com',target:'_blank',rel:'noopener noreferrer',textContent:n})])]:['For full-screen photos, add a free Pexels or Pixabay key to the .env file, then reload.']));
-  if(!dressed){dressed=true;if(has)document.querySelector('input[name=visuals][value=pictures]').checked=true;channelChosen()}}
+  if(!dressed){dressed=true;channelChosen()}}
 function channelChosen(){const c=channel($('channel').value);if(!c)return;remember('channel',c.id);$('category').value=c.category;
-  document.querySelector(`input[name=lang][value=${c.lang}]`).checked=true}
+  document.querySelector(`input[name=lang][value=${c.lang}]`).checked=true;
+  // a channel left on the usual calm style gets photos when a photo library is connected
+  const usual=c.style&&c.style!=='calm'?c.style:S.stock.length?'pictures':'calm';setType(typeOf(usual),usual)}
 $('channel').onchange=channelChosen;
 function editChannel(c){const v=c||{name:'',handle:'',platform:'instagram',category:$('category').value,lang:'hi',voice:'',style:'calm',ending:''};
   $('cName').value=v.name;$('cHandle').value=v.handle;$('cPlatform').value=v.platform;$('cLang').value=v.lang;$('cEnding').value=v.ending;
   $('cCategory').replaceChildren(...S.categories.map(k=>el('option',{value:k.id,textContent:k.label,selected:k.id===v.category})));
   const voices=()=>$('cVoice').replaceChildren(...S.voices.filter(x=>x.lang===$('cLang').value).map(x=>el('option',{value:x.id,textContent:x.label,selected:x.id===v.voice})));
   voices();$('cLang').onchange=voices;
-  $('cStyle').replaceChildren(...[...$('style').children].map(x=>x.cloneNode(true)));$('cStyle').value=v.style||'calm';
+  fillStyles($('cStyle'));$('cStyle').value=v.style||'calm';
   $('ch').dataset.id=c?c.id:'';$('cDelete').hidden=!c;$('ch').returnValue='';$('ch').showModal()}
 $('chNew').onclick=()=>editChannel();
 $('chEdit').onclick=()=>editChannel(channel($('channel').value));
@@ -360,22 +389,23 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;calm();
   if(!$('url').value.trim()&&!$('text').value.trim()&&!mine.length)return fail(Error('Paste a link, some text or screenshots, or type a topic.'));
   if(isCreator()&&!channel($('channel').value))return fail(Error('Add a channel first: press New channel.'));
   if(isCreator()&&$('view').value.trim().length<10)return fail(Error('Add your view: a line or two in your own words. It makes the video yours.'));
+  if(pick('vtype')==='images'&&!library()&&!mine.length&&!$('url').value.trim()){$('more').open=true;return fail(Error('Images uses your own pictures. Add some with Choose Files or Choose from gallery, or pick Sketch or Animation.'))}
   busy=true;$('write').disabled=true;const b=Date.now(),tick=setInterval(()=>$('writing').textContent=`Claude is reading and writing… ${Math.round((Date.now()-b)/1000)} sec`,500);
-  try{const p=await begin(),k=pick('kind'),l=pick('lang'),f=pick('shape'),ch=isCreator()?$('channel').value:'';
-    const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,visuals:pick('visuals'),channel:ch,view:$('view').value,sources:$('sources').value,names:p.names,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked&&!isDrawn((channel(ch)||{}).style||saved('look'))});
-    open_({...r,id:p.id,kind:k,lang:l,shape:f,channel:ch});forgetMine();$('view').value=$('sources').value='';refresh()}
+  try{const style=startStyle(),p=await begin(),k=pick('kind'),l=pick('lang'),f=pick('shape'),ch=isCreator()?$('channel').value:'';
+    const r=await api('/api/write',{id:p.id,url:$('url').value.trim(),text:$('text').value,kind:k,lang:l,seconds:+pick('sec'),shape:f,note:$('note').value,visuals:visuals(),channel:ch,view:$('view').value,sources:$('sources').value,names:p.names,page_photo:$('pagePhoto').checked,find_picture:$('findPic').checked&&!$('findPicBox').hidden});
+    open_({...r,style,id:p.id,kind:k,lang:l,shape:f,channel:ch});forgetMine();$('view').value=$('sources').value='';refresh()}
   catch(x){fail(x)}finally{clearInterval(tick);$('writing').textContent='';busy=false;$('write').disabled=!S.claude}};
 $('blank').onclick=async()=>{calm();if(isCreator()&&!channel($('channel').value))return fail(Error('Add a channel first: press New channel.'));
   try{const p=await begin(),ch=isCreator()?channel($('channel').value):null,hi=pick('lang')==='hi',s=(type,title,say,icon,big='')=>({type,title,say,icon,big,items:[],tap:0,photo:0});
   const last=ch?{...ch.closing[pick('lang')]}:hi?s('cta','आगे क्या करें','हमें फॉलो कीजिए।','heart','फॉलो करें'):s('cta','What to do next','Follow us for more.','heart','Follow us');
-  open_({...p,channel:ch?ch.id:'',kind:pick('kind'),lang:pick('lang'),shape:pick('shape'),name:'New video',caption:'',hashtags:[],check:[],scenes:hi?[s('hook','आपका शीर्षक','यहां अपनी पहली पंक्ति लिखें।','bulb'),s('point','पहली बात','यहां पहली बात लिखें।','star'),last]:[s('hook','Your headline','Write your opening line here.','bulb'),s('point','First point','Write your first point here.','star'),last]})}catch(x){fail(x)}};
+  open_({...p,style:startStyle(),channel:ch?ch.id:'',kind:pick('kind'),lang:pick('lang'),shape:pick('shape'),name:'New video',caption:'',hashtags:[],check:[],scenes:hi?[s('hook','आपका शीर्षक','यहां अपनी पहली पंक्ति लिखें।','bulb'),s('point','पहली बात','यहां पहली बात लिखें।','star'),last]:[s('hook','Your headline','Write your opening line here.','bulb'),s('point','First point','Write your first point here.','star'),last]})}catch(x){fail(x)}};
 
 function forgetMine(){mine.forEach(m=>URL.revokeObjectURL(m.src));mine=[];listMine()}
 function info(lines){$('info').replaceChildren(...lines.map(t=>el('div',{textContent:t})));$('info').hidden=!lines.length}
 function open_(p){P=p;sel=0;P.cards=P.cards||[];P.bares=P.bares||[];$('picQ').value=p.scenes.find(s=>s.picture)?.picture||'';$('picGrid').replaceChildren();$('picMsg').textContent='';
   info([...(p.notes||[]),...(p.found||[]).map(f=>`Added "${f.title}" from Wikimedia Commons (${f.licence}) to scene ${f.scene}.${f.trademark?' It is a trademark, so use it only to talk about that product.':''}`)]);$('start').hidden=true;$('editor').hidden=false;$('name').textContent=p.name;$('cut').hidden=!p.cut;$('ok').checked=false;$('make').disabled=true;$('done').hidden=$('prog').hidden=true;
   $('vid').hidden=true;$('prev').hidden=false;$('background').value=saved('bg2')||'paper';if($('background').value==='photo'&&!look().brand.backdrop)$('background').value='paper';$('logo').value=saved('logo')||'clear';$('captions').checked=saved('captions')!=='off';$('endlogo').checked=saved('endlogo')==='on';
-  const own=channel(p.channel)||{};$('shape').value=p.shape||'reel';$('style').value=p.style||own.style||(isDrawn(saved('look'))?saved('look'):'calm');$('effect').value=saved('effect')||'lamp';$('transition').value='fade';lookFields();fitFrame();$('voice').replaceChildren(...S.voices.filter(v=>v.lang===p.lang).map(v=>el('option',{value:v.id,textContent:v.label})));
+  const own=channel(p.channel)||{};$('shape').value=p.shape||'reel';$('vtype').value=typeOf(p.style);editorStyles(p.style);$('effect').value=saved('effect')||'lamp';$('transition').value='fade';lookFields();fitFrame();$('voice').replaceChildren(...S.voices.filter(v=>v.lang===p.lang).map(v=>el('option',{value:v.id,textContent:v.label})));
   const usual={en:{tutorial:['en-IN-Chirp3-HD-Aoede','en-in-commercial-10']},hi:{ad:['hi-IN-Chirp3-HD-Sulafat','Sulafat']}}[p.lang][p.kind]||{en:['en-IN-Chirp3-HD-Charon','en-in-commercial-7'],hi:['hi-IN-Chirp3-HD-Kore','Kore']}[p.lang];
   $('voice').value=[own.voice,saved('voice-'+p.lang),...usual].find(id=>S.voices.some(v=>v.lang===p.lang&&v.id===id));
   $('checks').hidden=!p.check.length;$('checkList').replaceChildren(...p.check.map(c=>el('li',{textContent:c})));
@@ -393,12 +423,13 @@ function draw(){
     card.append(el('div',{className:'top'},el('b',{textContent:`Scene ${i+1}`}),type,mv(-1,'↑','Move up'),mv(1,'↓','Move down'),el('button',{className:'x',textContent:'Remove',disabled:P.scenes.length<3,onclick:()=>{P.scenes.splice(i,1);sel=Math.min(sel,P.scenes.length-1);draw();changed(sel)}})),
       field('Voiceover',el('textarea',{value:s.say,rows:2,maxLength:400,oninput:on('say')})),field('Headline on screen',el('input',{value:s.title,maxLength:70,oninput:on('title')})));
     const extra=el('div',{className:'two'});
-    if(['hook','point','message'].includes(s.type))extra.append(field('Icon',el('select',{onchange:on('icon')},...S.icons.map(x=>el('option',{value:x,textContent:x[0].toUpperCase()+x.slice(1),selected:x===s.icon})))));
+    if(!isPaper()&&['hook','point','message'].includes(s.type))extra.append(field('Icon',el('select',{onchange:on('icon')},...S.icons.map(x=>el('option',{value:x,textContent:x[0].toUpperCase()+x.slice(1),selected:x===s.icon})))));
     if(F.big)extra.append(field(F.big,el('input',{value:s.big,maxLength:40,oninput:on('big')})));
     if(F.items)extra.append(field(F.items,el('textarea',{value:s.items.join('\n'),rows:Math.max(2,s.items.length),oninput:on('items',v=>v.split('\n').map(x=>x.trim()).filter(Boolean))})));
     if(F.tap)extra.append(field('Item to press (number)',el('input',{type:'number',min:1,max:5,value:s.tap+1,oninput:on('tap',v=>Math.max(0,v-1))})));
     if(extra.children.length)card.append(extra);
-    if(['hook','point'].includes(s.type)&&s.shapes?.length&&!picNo(s)){
+    if(isPaper())card.append(stageFields(s,i));
+    if(!isPaper()&&['hook','point'].includes(s.type)&&s.shapes?.length&&!picNo(s)){
       const named=s.shapes.filter(a=>a.label||a.note);
       card.append(field('Words in the drawing, one per line (name | detail)',el('textarea',{value:named.map(a=>a.note?`${a.label} | ${a.note}`:a.label).join('\n'),rows:Math.min(8,Math.max(2,named.length)),
         oninput:e=>{e.target.value.split('\n').forEach((line,n)=>{if(named[n]){const[label,note='']=line.split('|');named[n].label=label.trim();named[n].note=note.trim()}});changed(i)}})),
@@ -455,7 +486,7 @@ function spotPicker(s,i){
 
 // the gallery: every picture the team has added, ready for any video
 let target=null;
-async function openGallery(i){target=i;$('galTitle').textContent=i===null?'Gallery':`Choose a picture for scene ${i+1}`;$('galMsg').textContent='';$('galFiles').value='';$('gal').showModal();
+async function openGallery(i){target=i;$('galTitle').textContent=i===null?'Gallery':i==='start'?'Choose pictures for this video':`Choose a picture for scene ${i+1}`;$('galMsg').textContent='';$('galFiles').value='';$('gal').showModal();
   try{await fillGallery()}catch(x){$('galMsg').textContent=x.message}}
 async function fillGallery(){const{pictures}=await api('/api/library');
   if(!pictures.length)$('galMsg').textContent='No pictures yet. Add some above.';
@@ -463,7 +494,11 @@ async function fillGallery(){const{pictures}=await api('/api/library');
     el('button',{type:'button',className:'pick',ariaLabel:'Use this picture',disabled:target===null,onclick:()=>choose(f)},el('img',{src:'/library/'+f,alt:'',loading:'lazy'})),
     button('Delete',async()=>{if(!confirm('Delete this picture from the gallery for everyone? Videos that already use it keep their copy.'))return;
       try{await api('/api/library/delete',{file:f});await fillGallery()}catch(x){$('galMsg').textContent=x.message}}))))}
-async function choose(f){const i=target;try{const a=await api('/api/library/use',{id:P.id,file:f});$('gal').close();applyPicture(i,a)}catch(x){$('galMsg').textContent=x.message}}
+async function choose(f){const i=target;
+  if(i==='start')try{const r=await fetch('/library/'+f);if(!r.ok)throw Error('That picture could not be opened.');const b=await r.blob();
+    if(!mine.some(m=>m.file.name===f)){const file=new File([b],f,{type:b.type});mine.push({file,src:URL.createObjectURL(file)});listMine()}
+    $('galMsg').textContent=`${mine.length} chosen for this video. Pick more, or close.`;return}catch(x){$('galMsg').textContent=x.message;return}
+  try{const a=await api('/api/library/use',{id:P.id,file:f});$('gal').close();applyPicture(i,a)}catch(x){$('galMsg').textContent=x.message}}
 $('galFiles').onchange=async()=>{const files=[...$('galFiles').files],bad=[];let last;
   for(const[n,f]of files.entries()){$('galMsg').textContent=`Adding ${n+1} of ${files.length}…`;try{last=(await api('/api/library',f,true)).file}catch(x){bad.push(`${f.name}: ${x.message}`)}}
   $('galFiles').value='';$('galMsg').textContent=bad.join(' ')||`Added ${files.length}.`;
@@ -471,6 +506,7 @@ $('galFiles').onchange=async()=>{const files=[...$('galFiles').files],bad=[];let
   try{await fillGallery()}catch(x){$('galMsg').textContent=x.message}};
 $('galClose').onclick=()=>$('gal').close();
 $('openGal').onclick=()=>openGallery(null);
+$('fromGal').onclick=()=>openGallery('start');
 const url=n=>n&&P.photos[n-1]?`/files/${P.id}/${P.photos[n-1]}`:'';
 $('picForm').onsubmit=async e=>{e.preventDefault();calm();$('picMsg').textContent='Searching…';$('picGrid').replaceChildren();
   try{const{results}=await api('/api/images',{q:$('picQ').value,shape:$('shape').value});$('picMsg').textContent=results.length?'':'Nothing free was found. Try fewer words.';
@@ -479,6 +515,7 @@ $('picForm').onsubmit=async e=>{e.preventDefault();calm();$('picMsg').textConten
 async function use(r){$('picMsg').textContent='Adding…';try{const a=await api('/api/image',{id:P.id,url:r.url}),note=applyPicture(sel,a);$('picMsg').textContent=note||`Added to scene ${sel+1}.`}catch(x){$('picMsg').textContent=x.message}}
 function changed(i){sel=i;$('ok').checked=false;$('make').disabled=true;if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev').hidden=false}clearTimeout(timer);timer=setTimeout(preview,250)}
 function preview(lead){
+  if(!rightPage())return;
   const n=P.scenes.reduce((a,s)=>a+s.say.length,0);$('len').textContent=`Scene ${sel+1} preview. Full video: about ${Math.round(n/(P.lang==='hi'?12.5:14)+P.scenes.length*.5)} sec`;
   const need={compare:2,stat:1,message:1};
   const d={...look(),lang:P.lang,background:$('background').value,shape:$('shape').value,logo:$('logo').value,captions:$('captions').checked,endlogo:isCreator()||$('endlogo').checked,style:$('style').value,effect:$('effect').value,transition:$('transition').value,scenes:P.scenes.map(s=>({...s,items:[...s.items,...Array(Math.max(0,(need[s.type]||0)-s.items.length)).fill('…')],photo:s.type==='photo'?url(s.photo):'',card:s.type==='photo'&&(P.cards.includes(P.photos[s.photo-1])||!!(s.focus_x||s.focus_y)),focus:s.type==='photo'&&(s.focus_x||s.focus_y)?[s.focus_x,s.focus_y,s.focus_w||26,s.focus_h||10]:null,pic:s.type==='photo'?'':url(s.pic),bare:!s.plate&&P.bares.includes(P.photos[picNo(s)-1])}))};
@@ -488,11 +525,39 @@ function restyle(){if(!busy){$('done').hidden=true;$('vid').hidden=true;$('prev'
   if(!sel&&P.scenes.length>1){sel=1;[...$('scenes').children].forEach((c,n)=>c.classList.toggle('on',n===sel))}preview(true)}
 $('transition').onchange=restyle;
 // a drawn style is one sheet with its own background and camera, and a picture per explanation; Blueprint also has effects
-function isDrawn(v){return [...$('drawnStyles').children].some(o=>o.value===v)}
-function lookFields(){const v=$('style').value;$('effectBox').hidden=v!=='blueprint';$('background').disabled=$('transition').disabled=isDrawn(v)}
-$('style').onchange=()=>{remember('look',$('style').value);lookFields();draw();restyle()};
+function isDrawn(v){return STYLES.some(x=>x.tagName==='OPTGROUP'&&[...x.children].some(o=>o.value===v))}
+function lookFields(){const v=$('style').value;$('effectBox').hidden=v!=='blueprint';$('background').disabled=$('transition').disabled=isDrawn(v)||isPaper()}
+// a 3D story is drawn by its own page, so the preview changes to that page and back
+const isPaper=()=>$('style').value==='paper-story';
+function rightPage(){const want=isPaper()?'/paper.html':'/scene.html',f=$('prev');if(f.getAttribute('src')===want)return true;f.src=want;return false}
+$('prev').addEventListener('load',()=>{if(P)preview()});
+$('style').onchange=()=>{rememberLook($('style').value);lookFields();draw();restyle()};
+$('vtype').onchange=()=>{editorStyles(lastLook($('vtype').value,true));rememberLook($('style').value);lookFields();draw();restyle()};
+// a 3D story has its own kind of script, so it can't turn into the other types, or they into it
+function editorStyles(v){const story=v==='paper-story',type=$('vtype').value;fillStyles($('style'),type,story?'only':'never');$('style').value=v;
+  $('vtype').disabled=story;$('style').disabled=type==='images'||story;
+  $('vtypeHint').textContent=story?'A 3D story has its own kind of script. To use another type, go back and write a new one.':type==='images'?'Scenes without a picture keep their usual layout. Use Add picture on a scene to fill the screen.':'';$('vtypeHint').hidden=!$('vtypeHint').textContent}
 $('effect').onchange=()=>{remember('effect',$('effect').value);again()};
 const PIECES={none:'Icon',browser:'Website window',server:'Data between two places',lock:'Padlock',flow:'Steps with arrows',numbers:'Big numbers',calendar:'Calendar',shop:'Shop',signpost:'Signpost',road:'Route',stopwatch:'Stopwatch',clutter:'Too many things'};
+// what stands on the stage of one 3D story scene
+const words=v=>({dolly_in:'Slow dolly in',dolly_out:'Slow dolly out',pan:'Slow pan sideways',still:'Still camera',soft:'Soft, out of focus',deep:'Everything sharp'}[v]||(v[0].toUpperCase()+v.slice(1)).replace(/_/g,' '));
+const NAMED={room:'Room at home',sky:'Hilltop and sky',look_up:'Look up',give:'Hold out',joy:'Celebrate',work:'Bend and work',auto:'Usual colour',nothing:'Empty hands',clear:'Clear',none:'None',wide:'Far',middle:'Near',close:'One object, close up',leaves:'Falling leaves',lanterns:'Sky lanterns'};
+const options=(name,list,value,set,i,redraw)=>field(name,el('select',{onchange:e=>{set(e.target.value);if(redraw)draw();changed(i)}},...list.map(v=>el('option',{value:v,textContent:NAMED[v]||words(v),selected:v===value}))));
+function newStage(s,i){const b=P.scenes[i-1]?.stage;return s.type==='cta'?{place:!b||b.place==='room'?'village':b.place,time:'night',weather:'lanterns',landmark:'none',shot:'wide',people:[],things:[],cue:''}:{place:b?.place||'village',time:b?.time||'dusk',weather:b?.weather||'clear',landmark:b?.landmark||'none',shot:'wide',people:[],things:[],cue:''}}
+function stageFields(s,i){const K=S.pieces,g=s.stage||(s.stage=newStage(s,i)),box=el('div',{className:'stage'}),grid=el('div',{className:'two'}),part=(name,list,k,redraw)=>options(name,list,g[k],v=>{g[k]=v},i,redraw);
+  grid.append(part('Place',K.places,'place',true),part('Time of day',K.times,'time'),part('Weather',K.weather,'weather'),part('Building in the distance',K.landmarks,'landmark'));box.append(grid);
+  if(!['hook','point'].includes(s.type)||picNo(s))return box;
+  g.camera||='dolly_in';g.lens||='soft';grid.append(part('View',K.shots,'shot',true),part('Camera',K.cameras,'camera'),part('Background focus',K.lenses,'lens'));
+  if(g.shot!=='close'){
+    g.people.forEach((a,n)=>box.append(el('div',{className:'who'},
+      field('Who',el('select',{onchange:e=>{a.who=e.target.value;if(!K.people.includes(a.who))a.holds='nothing';draw();changed(i)}},...[['People',K.people],['Animals',K.animals]].map(([label,list])=>el('optgroup',{label},...list.map(v=>el('option',{value:v,textContent:words(v),selected:v===a.who})))))),
+      options('Doing',K.doing.filter(v=>v!=='fly'||!K.people.includes(a.who)),a.doing,v=>{a.doing=v},i),
+      ...(K.people.includes(a.who)?[options('Clothes',K.colors,a.color,v=>{a.color=v},i),options('Holding',K.holds,a.holds,v=>{a.holds=v},i)]:[]),
+      button('Remove',()=>{g.people.splice(n,1);draw();changed(i)}))));
+    if(g.people.length<3)box.append(button('Add person or animal',()=>{g.people.push({who:g.people.length?'woman':'girl',doing:'stand',color:'auto',holds:'nothing'});draw();changed(i)}))}
+  const row=el('div',{className:'two'});
+  [...g.things,...(g.things.length<3?['none']:[])].slice(0,g.shot==='close'?1:3).forEach((v,n)=>row.append(options(n?`Object ${n+1}`:g.shot==='close'?'Object to show':'Object',['none',...K.things.filter(t=>g.shot==='close'||['river','sea'].includes(g.place)||!['boat','paper_boat'].includes(t))],v,x=>{if(x==='none')g.things.splice(n,1);else g.things[n]=x},i,true)));
+  box.append(row);return box}
 function artFields(s,i){const a=s.art||(s.art={piece:'none',labels:[],cue:'',stamp:''}),box=el('div',{});
   box.append(field('Drawing',el('select',{onchange:e=>{a.piece=e.target.value;changed(i)}},...Object.entries(PIECES).map(([k,v])=>el('option',{value:k,textContent:v,selected:k===a.piece||(k==='none'&&a.piece==='icon')})))),
     field('Words in the picture, one per line',el('textarea',{value:a.labels.join('\n'),rows:Math.max(2,a.labels.length),oninput:e=>{a.labels=e.target.value.split('\n').slice(0,4);changed(i)}})),

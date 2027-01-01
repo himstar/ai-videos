@@ -1,5 +1,5 @@
 """The creator panel: channel profiles for story and information videos. Nothing here carries the business's name or logo."""
-import json, re, secrets
+import functools, json, os, re, secrets, threading
 import config
 from config import UserError
 
@@ -35,11 +35,24 @@ def get(cid):
     raise UserError("Add a channel first, then choose it.")
 
 
+_lock = threading.Lock()
+
+
+def one_at_a_time(f):
+    """Two people saving at the same moment must not undo each other's change."""
+    @functools.wraps(f)
+    def run(*a):
+        with _lock: return f(*a)
+    return run
+
+
 def _write(s):
     config.CREATOR_SETTINGS.parent.mkdir(exist_ok=True)
-    config.CREATOR_SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+    new = config.CREATOR_SETTINGS.with_suffix(".new")   # written beside it, then swapped in, so nobody reads half a file
+    new.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8"); os.replace(new, config.CREATOR_SETTINGS)
 
 
+@one_at_a_time
 def save(p):
     name = str(p.get("name") or "").strip()[:40]
     handle = re.sub(r"[^\w.\-\u0900-\u097F]", "", str(p.get("handle") or "").strip().split("/")[-1])[:30]
@@ -51,10 +64,12 @@ def save(p):
     s["channels"] = [x for x in s["channels"] if x["id"] != c["id"]] + [c]; _write(s); return c
 
 
+@one_at_a_time
 def remove(cid):
     s = config.creator_settings(); s["channels"] = [x for x in s["channels"] if x["id"] != cid]; _write(s)
 
 
+@one_at_a_time
 def set_cap(value):
     s = config.creator_settings(); s["monthly_cap_usd"] = min(500.0, max(0.0, float(value))); _write(s)
 
@@ -78,7 +93,7 @@ def closing(c, lang):
         title, big = "Enjoyed this?", "Subscribe" if youtube else "Follow"
     if c.get("ending") and c["lang"] == lang: say = c["ending"]
     return {"type": "cta", "title": title, "say": say, "icon": "heart", "big": big, "items": [], "tap": 0, "photo": 0, "picture": "",
-            "focus_x": 0, "focus_y": 0, "focus_w": 0, "focus_h": 0, "shapes": [], "art": {"piece": "none", "labels": [], "cue": "", "stamp": ""}}
+            "focus_x": 0, "focus_y": 0, "focus_w": 0, "focus_h": 0, "shapes": [], "art": {"piece": "none", "labels": [], "cue": "", "stamp": ""}, "stage": None}
 
 
 def listing():

@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Drawn styles</title><style>
+@font-face{font-family:Kalam;src:url(/fonts/Kalam-Bold.ttf);font-weight:700}@font-face{font-family:Kalam;src:url(/fonts/Kalam-Regular.ttf);font-weight:400}@font-face{font-family:Parkinsans;src:url(/fonts/Parkinsans.ttf);font-weight:300 800}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}#r{position:absolute;inset:0}</style></head><body><div id="r"></div>
+<script>window.DATA=/*__DATA__*/null</script><script src="/icons.js"></script><script src="/looks.js"></script><script src="/toon.js"></script><script src="/drawn.js"></script>
+<script>
+(async () => {   // the renderer asks for one frame at a time; the editor's preview uses template.html
+  await Promise.all(['700 40px Kalam', '400 40px Kalam', '700 40px Parkinsans', '400 40px Parkinsans'].map(f => document.fonts.load(f, 'क a')));
+  const d = DATA, wide = d.shape === 'wide', draw = Drawn(d.logo === 'none' ? {...d, brand: {...d.brand, logo: '', name: ''}} : d, document.getElementById('r'), wide ? 1920 : 1080, wide ? 1080 : 1920);
+  await Drawn.ready(); window.render = draw; draw(0); window.READY = true;
+})();
+</script></body></html>

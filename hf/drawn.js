@@ -17,7 +17,9 @@ function image(url, holder) {
   return im;
 }
 
-return function mount(D, root, W, H) {
+mount.ready = () => Promise.all([...images.values()].map(im => im.decode().catch(() => {})));   // every picture is ready to draw
+return mount;
+function mount(D, root, W, H) {
   const S = D.scenes, n = S.length, wide = W > H, PW = wide ? 1840 : 1000;
   const T = DRAWN[D.style] || DRAWN.blueprint;
   const spans = s => wide && !!(s && (s.type === 'photo' ? s.photo : s.pic));   // this scene's picture takes the whole width
@@ -44,10 +46,12 @@ return function mount(D, root, W, H) {
   const panel = i => { PANEL = i; [OX, OY] = slot(i); };
   let CONTENT = false;
   const add = e => { e.ox = OX; e.oy = OY; e.panel = PANEL; e.content = CONTENT; e.zone = ZONE; els.push(e); return e; };
-  const line = (pts, t0, dur, o = {}) => { const seg = []; let len = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); len += l; }
+  const shape = (pts, t0, b, o) => { if (CONTENT && T.solid && !o?.dash && !o?.bare && !o?.t1) T.solid(api, pts, t0, b, PANEL); return CONTENT && (T.edge === false || T.framed && pts.length === 5 && pts[0][1] === pts[1][1] && pts[0][0] === pts[3][0] && b[2] > 240 && b[3] > 115) && !o?.dash && !o?.bare; };   // a filled shape; true when it needs no outline
+  const around = pts => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]), a = Math.min(...x), b = Math.min(...y); return [a, b, Math.max(...x) - a, Math.max(...y) - b]; };
+  const line = (pts, t0, dur, o = {}) => { if (pts.length > 4 && !o.dash && !o.closed && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 3 && shape(pts, t0, around(pts), o)) return; const seg = []; let len = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); len += l; }
     return add({k: 'line', pts, seg, len, t0, dur, w: o.w || 5, dash: o.dash, t1: o.t1, a: o.a ?? 1, col: o.col}); };
-  const box = (x, y, w, h, t0, dur = .4, o) => (CONTENT && !o?.dash && !o?.bare && T.under?.(api, x, y, w, h, t0, o), line([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y - 1]], t0, dur, o));
-  const ellipse = (x, y, rx, ry, t0, dur = .35, o, from = 0, to = Math.PI * 2) => line(Array.from({length: 49}, (_, i) => { const a = from + (to - from) * i / 48; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; }), t0, dur, o);
+  const box = (x, y, w, h, t0, dur = .4, o) => (CONTENT && !o?.dash && !o?.bare && T.under?.(api, x, y, w, h, t0, o), shape([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], t0, [x, y, w, h], o) || line([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y - 1]], t0, dur, {...o, closed: 1}));
+  const ellipse = (x, y, rx, ry, t0, dur = .35, o, from = 0, to = Math.PI * 2) => { const pts = Array.from({length: 49}, (_, i) => { const a = from + (to - from) * i / 48; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; }); return Math.min(rx, ry) >= 60 && to - from > 6.2 && shape(pts, t0, [x - rx, y - ry, rx * 2, ry * 2], o) ? undefined : line(pts, t0, dur, {...o, closed: 1}); };
   const circle = (x, y, r, t0, dur, o, from, to) => ellipse(x, y, r, r, t0, dur, o, from, to);
   const arrow = (x1, y1, x2, y2, t0, dur = .4, o = {}) => { const a = Math.atan2(y2 - y1, x2 - x1), h = o.head || 28; line([[x1, y1], [x2, y2]], t0, dur, o); line([[x2 - h * Math.cos(a - .45), y2 - h * Math.sin(a - .45)], [x2, y2], [x2 - h * Math.cos(a + .45), y2 - h * Math.sin(a + .45)]], t0 + dur * .85, .12, {...o, dash: null}); };
   // words shrink to fit maxW, and wrap onto maxLines before shrinking further
@@ -157,7 +161,7 @@ return function mount(D, root, W, H) {
     panel(i); const t = s.start;
     const art = s.art && pieces[s.art.piece] ? s.art : null, items = (s.items || []).slice(0, 5), url = s.type === 'photo' ? s.photo : s.pic, across = spans(s);
     ZONE = across ? {x: T.leftHead ? 80 : 420, y: 25, k: 1} : HEAD_AT; CONTENT = false;
-    T.title(api, s, i);
+    if (String(s.title || '').trim()) T.title(api, s, i);   // no headline, no banner
     ZONE = across ? FULL : ART_AT; CONTENT = !across;
     if (url) picture(s, t, url, across);
     else if (s.type === 'hook' || s.type === 'point') {
@@ -190,7 +194,7 @@ return function mount(D, root, W, H) {
   // the title block, seen when the camera pulls back at the end
   const sign = D.endlogo !== false;   // the business name or logo on this last card
   const logo = sign && D.brand.logo ? image(D.brand.logo, root) : null;
-  panel(n); ZONE = END_AT; T.window?.(api, OUT); box(80, 250, 840, 650, OUT + .15, .5, {w: 8}); if (sign) line([[80, 650], [920, 650]], OUT + .4, .3); text(D.name, 500, sign ? 420 : 570, 96, OUT + .25, {maxW: 760, lines: 3});
+  panel(n); ZONE = END_AT; T.window?.(api, OUT); if (T.edge !== false) box(80, 250, 840, 650, OUT + .15, .5, {w: 8}); if (sign) line([[80, 650], [920, 650]], OUT + .4, .3); T.solid?.(api, [[80, 250], [920, 250], [920, 900], [80, 900], [80, 250]], OUT + .1, [80, 250, 840, 650], n); text(D.name, 500, sign ? 420 : 570, 96, OUT + .25, {maxW: 760, lines: 3});
   if (sign) text(D.brand.name, 500, logo ? 0 : 780, logo ? 1 : 96, OUT + .4, {maxW: 760, a: logo ? 0 : 1});
   if (logo) custom(OUT + .4, () => { if (!logo.complete || !logo.naturalWidth) return; const k = Math.min(560 / logo.naturalWidth, 180 / logo.naturalHeight), w = logo.naturalWidth * k, h = logo.naturalHeight * k;
     const dark = [1, 3, 5].reduce((a, i, k) => a + parseInt(T.sheet.slice(i, i + 2), 16) * [.3, .59, .11][k], 0) < 128;
@@ -232,6 +236,7 @@ return function mount(D, root, W, H) {
     let i = 0; while (i < n - 1 && t >= S[i + 1].start - .3) i++;
     let [x, y, z] = view(i, t);
     if (i && t < S[i].start + .45) { const e = eio(clamp((t - S[i].start + .3) / .75)), [px, py, pz] = view(i - 1, S[i].start - .3); x = px + (x - px) * e; y = py + (y - py) * e; z = (pz + (z - pz) * e) - .1 * Z * Math.sin(Math.PI * e); }
+    if (T.back) { const o = eio(clamp((t - OUT + .1) / .75)), [ex, ey] = centre(n); return {x: x + (ex - x) * o, y: y + (ey - y) * o, z: z + (Z - z) * o - .1 * Z * Math.sin(Math.PI * o), ay: AY, out: o}; }   // these looks end on the title card itself
     const o = eio(clamp((t - OUT) / 1.2)), all = Math.min(W * .94 / SW, H * (wide ? .94 : .82) / SH);
     return {x: x + (SW / 2 - x) * o, y: y + (SH / 2 - y) * o, z: z + (all - z) * o, ay: AY + (H / 2 - AY) * o, out: o};
   }
@@ -282,9 +287,9 @@ return function mount(D, root, W, H) {
     let i = n - 1; while (i > 0 && t < S[i].start) i--;
     const s = S[i], local = t - s.start, fade = 1 - clamp((t - OUT) / .35); if (fade <= 0 || !s.words?.length) return;
     const C = T.cap, left = C.align === 'left';
-    g.save(); let size = wide ? 48 : 52; const most = wide ? 1560 : 880; let rows;
+    g.save(); let size = wide ? 48 : 52; const inset = wide ? 0 : C.inset || 0, most = wide ? 1560 : 880 - inset * 2; let rows;
     for (;;) { g.font = font(size, true, C.font); rows = [[]]; let w = 0; for (const word of s.words) { const ww = g.measureText(word.w + ' ').width; if (w + ww > most && rows.at(-1).length) { rows.push([]); w = 0; } rows.at(-1).push([word.w, word.t, ww]); w += ww; } if (rows.length <= (wide ? 2 : 4) || size <= 30) break; size -= 4; }
-    const lh = size * 1.46, bh = rows.length * lh + 46, inner = Math.max(...rows.map(r => r.reduce((a, q) => a + q[2], 0))), bw = wide ? inner + 90 : W - 120, x = (W - bw) / 2, y = (wide ? 1046 : 1668) - bh, a = clamp(local / .18) * fade;
+    const lh = size * 1.46, bh = rows.length * lh + 46, inner = Math.max(...rows.map(r => r.reduce((a, q) => a + q[2], 0))), bw = wide ? inner + 90 : W - 120 - inset * 2, x = (W - bw) / 2, y = (wide ? 1046 : 1668) - bh, a = clamp(local / .18) * fade;
     g.globalAlpha = a;
     if (C.bg) { g.fillStyle = C.bg; g.beginPath(); g.roundRect(x, y, bw, bh, C.radius || 0); g.fill(); }
     if (C.line) { g.strokeStyle = C.line; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, bw, bh, C.radius || 0); g.stroke(); }
@@ -315,18 +320,29 @@ return function mount(D, root, W, H) {
     g.restore();
   }
 
-  let paper = makePaper(), last = 0;
+  // over a fixed backdrop only one panel shows; at a scene change the old picture, as a whole, fades over the new one
+  const began = p => p < n ? S[p].start - .3 : OUT - .1, now = t => { let p = n; while (p > 0 && t < began(p)) p--; return p; };
+  let before = null;
+  let paper = T.back ? null : makePaper(), last = 0;
   function render(t) {
+    if (T.back) { const p = now(t), u = p ? clamp((t - began(p)) / .4) : 1; if (u < 1) { scene(t, p - 1); before ||= Object.assign(document.createElement('canvas'), {width: W, height: H}); const b = before.getContext('2d'); b.drawImage(cv, 0, 0); scene(t, p); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - u; g.drawImage(before, 0, 0); g.globalAlpha = 1; } else scene(t, p); } else scene(t);
+    finish(t);
+  }
+  let shot;
+  function scene(t, only) {
     last = t; pen = null; const c = camera(t);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = TABLE; g.fillRect(0, 0, W, H);
+    const at_ = T.step ? Math.floor(t * T.step + .001) / T.step : t;   // paper and puppets move in small steps, like stop motion
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = TABLE; g.fillRect(0, 0, W, H); if (T.back) { g.save(); T.back(api, at_, W, H, wide); g.restore(); }
     g.setTransform(c.z, 0, 0, c.z, AX - c.x * c.z, c.ay - c.y * c.z);
-    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 50; g.fillStyle = T.sheet; g.fillRect(0, 0, SW, SH); g.shadowBlur = 0; g.shadowColor = 'transparent';
-    g.drawImage(paper, 0, 0, SW, SH);
+    if (!T.back) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 50; g.fillStyle = T.sheet; g.fillRect(0, 0, SW, SH); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.drawImage(paper, 0, 0, SW, SH); }
     const x0 = c.x - AX / c.z, x1 = c.x + (W - AX) / c.z, y0 = c.y - c.ay / c.z, y1 = c.y + (H - c.ay) / c.z;
-    for (const e of els) if (e.ox < x1 && e.ox + PW > x0 && e.oy < y1 && e.oy + PH > y0) draw(e, t, c.z);
-    const at = pen && [pen.x, pen.y];
+    for (const e of els) if (e.ox < x1 && e.ox + PW > x0 && e.oy < y1 && e.oy + PH > y0) if (only === undefined || e.panel === only) draw(e, at_, c.z);
+    shot = c;
+  }
+  function finish(t) {
+    const c = shot, at_ = T.step ? Math.floor(t * T.step + .001) / T.step : t, at = pen && [pen.x, pen.y];
     g.setTransform(1, 0, 0, 1, 0, 0);
-    if (T.over) { let i = 0; while (i < n - 1 && t >= S[i + 1].start - .3) i++; g.save(); T.over(api, t, {i, pen: at, out: c.out, S}); g.restore(); }
+    if (T.over) { let i = 0; while (i < n - 1 && t >= S[i + 1].start - .3) i++; g.save(); T.over(api, T.back ? at_ : t, {i, pen: at, out: c.out, S}); g.restore(); }
     if (FX === 'lamp') lamp(t); if (FX === 'tools') tools(); note(t);
     if (FX === 'unroll') { if (t < 1) roll(-60 + eio(clamp(t)) * (H + 180)); const u = clamp((t - (D.duration - .9)) / .85); if (u > 0) roll(H + 120 - eio(u) * (H - 20)); }
   }

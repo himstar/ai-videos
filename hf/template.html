@@ -68,7 +68,11 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 .opt u{flex:none;width:28px;height:28px;border-radius:50%;background:#c9d2e3}
 .bubble{background:#fff;border-radius:8px 36px 36px 36px;padding:34px;font-size:40px;line-height:1.45;font-weight:600;box-shadow:0 12px 30px rgba(16,24,40,.12);transform-origin:0 0}
 .photo{position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover}
+.photo.soft{filter:blur(36px) brightness(.62)}
+.whole{position:absolute;object-fit:contain;border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.45);visibility:hidden}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.2) 34%,rgba(0,0,0,.1) 60%,rgba(0,0,0,.85) 84%)}
+/* anything on a picture is light on dark, whatever the background choice */
+.stories .onphoto{color:#fff;--ink:#fff;--hl:#ffc043;--card:rgba(12,18,34,.78);--line:rgba(255,255,255,.16);--a:#4db8ff;--badge:#1d6fd1;--tick:#fff;--cta:#ffc043;--ctafg:#0a2e57}
 .stories .onphoto .title,.stories .onphoto .logo,.stories .onphoto .site,.stories .onphoto .wsite{color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.75)}
 .stories .brandchip.text{color:#fff;background:rgba(6,10,22,.55);padding:8px 22px;border-radius:40px}
 .logo{position:absolute;left:240px;top:660px;width:600px;height:340px;display:flex;align-items:center;justify-content:center;font-size:100px;font-weight:800;text-align:center;line-height:1.2}
@@ -190,6 +194,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05070f}
 <script src="wide.js"></script>
 <script src="sketch.js"></script>
 <script src="looks.js"></script>
+<script src="toon.js"></script>
 <script src="drawn.js"></script>
 <script>
 // one page for both jobs: the renderer fills in DATA; the editor preview sends it by message
@@ -362,8 +367,9 @@ const float = (e, at, len, px = 18) => {
 // an icon on its own: a hand-drawn ring sketches itself around it
 function mark(parent, name, at, style = '') {
   const m = el(parent, 'mark', '', style);
-  scribble(m, 520, at, T.hl);
-  const ic = el(m, 'ic', icon(name, T.ink, T.bright ? '#ffffff' : mix(B,'#000000',.35)));
+  const dark = D.style === 'pictures' && parent.closest('.onphoto');   // on a picture the icon is light
+  scribble(m, 520, at, dark ? '#4db8ff' : T.hl);
+  const ic = el(m, 'ic', icon(name, dark ? '#ffffff' : T.ink, dark ? '#101a30' : T.bright ? '#ffffff' : mix(B,'#000000',.35)));
   enter(ic, {autoAlpha:0, scale:.85}, {autoAlpha:1, scale:1, duration:.6, ease:'power2.out'}, at + .2);
   return m;
 }
@@ -483,17 +489,44 @@ const STORY = D.style === 'pictures';
 function story(box, s, src, at, len, i) {
   const img = document.createElement('img'); img.className = 'photo'; img.src = src; box.append(img); el(box, 'shade');
   const out = i % 2, x = i % 4 < 2 ? 25 : 75;
+  // a picture of quite another shape, such as a wide screenshot in a reel, is shown whole over a soft copy of itself
+  const all = document.createElement('img'); all.className = 'whole'; all.src = src; box.append(all);
+  const shape = () => {
+    const a = img.naturalWidth / img.naturalHeight, f = WIDE ? 16 / 9 : 9 / 16;
+    const flat = s.type === 'photo' && screenshot(img);   // a screenshot has words up to its edges
+    if (!a || (!flat && Math.min(a / f, f / a) > (s.type === 'photo' ? .8 : .55))) return;
+    const W = WIDE ? 1500 : 1000, H = WIDE ? (s.title ? 640 : 800) : 860, w = Math.round(Math.min(W, H * a)), h = Math.round(w / a), mid = WIDE ? (s.title ? 590 : 490) : 960;
+    img.classList.add('soft');
+    all.style.cssText = `visibility:inherit;width:${w}px;height:${h}px;left:${((WIDE ? 1920 : 1080) - w) / 2}px;top:${Math.round(mid - h / 2)}px`;
+  };
+  if (img.complete && img.naturalWidth) shape(); else img.addEventListener('load', shape, {once:true});
+  tl.fromTo(all, {scale:out ? 1.04 : 1}, {scale:out ? 1 : 1.04, duration:len, ease:'none'}, at);
   tl.fromTo(img, {scale:out ? 1.18 : 1.04, objectPosition:x + '% 50%'}, {scale:out ? 1.04 : 1.18, objectPosition:(100 - x) + '% 50%', duration:len, ease:'none'}, at);
   if (s.type === 'cta') layouts.cta(box, {...s, pic:''}, at, len);
   else title(box, s.title, at, WIDE ? 90 : 240);
 }
+// in a picture story, a highlighted screenshot or a scene without a picture still gets a soft picture behind it
+const shown = s => s.bare ? '' : s.type === 'photo' ? s.photo : s.pic;
+// screens are mostly flat colour, photographs hardly ever are
+function screenshot(img) {
+  try {
+    const c = document.createElement('canvas'), w = c.width = 160, h = c.height = 160, x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data; let same = 0;
+    for (let i = 4; i < d.length; i += 4) if (i / 4 % w && Math.max(Math.abs(d[i] - d[i-4]), Math.abs(d[i+1] - d[i-3]), Math.abs(d[i+2] - d[i-2])) < 3) same++;
+    return same > w * h * .78;
+  } catch { return false; }
+}
+function nearest(i) { for (let n = 0; n < D.scenes.length; n++) for (const s of [D.scenes[i - n], D.scenes[i + n]]) if (s && shown(s)) return shown(s); return ''; }
+function behind(box, src) { const img = document.createElement('img'); img.className = 'photo soft'; img.src = src; img.style.transform = 'scale(1.12)'; box.append(img); el(box, 'shade'); }
 const WIPE = STYLE === 'calm' ? .35 : .5;
 D.scenes.forEach((s, i) => {
   const at = s.start, next = D.scenes[i+1]?.start ?? END, len = next - at;
   const src = s.type === 'photo' ? s.photo : s.pic;
   const full = STORY && src && !s.bare && (['hook', 'point', 'cta'].includes(s.type) || (s.type === 'photo' && !s.focus));
-  const box = el(root, full || (s.type === 'photo' && !s.card && !s.bare) ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
+  const soft = STORY && !full && ((s.type === 'photo' && !s.bare) || !src) ? nearest(i) : '';
+  const box = el(root, full || soft || (s.type === 'photo' && !s.card && !s.bare) ? 'scene onphoto' : 'scene', '', `z-index:${i+1}`), inner = el(box, 'layer');
   tl.set(box, {visibility:'visible'}, at); if (i < D.scenes.length-1) tl.set(box, {visibility:'hidden'}, next + .03);
+  if (soft) behind(inner, soft);
   if (full) story(inner, s, src, at, len, i); else (layouts[s.type] || layouts.point)(inner, s, at, len);
   tl.fromTo(inner, {scale:1}, {scale:WIDE ? 1 + (MOVE.zoom - 1) * .4 : MOVE.zoom, duration:len, ease:'none'}, at);
   const kind = ['slide', 'zoom'].includes(D.transition) ? D.transition : 'fade';
